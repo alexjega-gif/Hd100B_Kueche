@@ -388,6 +388,69 @@
   </style>
 </head>
 <body>
+<!-- Einmalige Passwort-Sperre pro Gerät -->
+<div id="appLockOverlay" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,12,16,0.96);backdrop-filter:blur(10px);font-family:Segoe UI,Inter,sans-serif;color:#f3f4f6;">
+  <div style="width:100%;max-width:360px;background:#151922;border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+    <h2 style="margin:0 0 6px;font-size:1.25rem;color:#eab308;">Zugang</h2>
+    <p style="margin:0 0 16px;font-size:0.9rem;color:#9ca3af;">Bitte einmalig das Passwort eingeben.</p>
+
+    <form id="appLockForm" style="display:flex;flex-direction:column;gap:12px;">
+      <input
+        id="appLockInput"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Passwort"
+        required
+        style="width:100%;box-sizing:border-box;padding:11px 13px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:#0d1017;color:#fff;font-size:1rem;outline:none;"
+      />
+      <div id="appLockError" style="display:none;color:#f87171;font-size:0.85rem;">Falsches Passwort.</div>
+      <button
+        type="submit"
+        style="padding:11px 14px;border:none;border-radius:8px;background:#eab308;color:#111827;font-weight:700;font-size:0.95rem;cursor:pointer;"
+      >
+        Öffnen
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const ACCESS_CODE = "5556";
+    const STORAGE_KEY = "kuechenapp_unlocked_v1";
+
+    const overlay = document.getElementById("appLockOverlay");
+    const form = document.getElementById("appLockForm");
+    const input = document.getElementById("appLockInput");
+    const errorEl = document.getElementById("appLockError");
+
+    function unlockApp() {
+      if (overlay) overlay.style.display = "none";
+    }
+
+    if (localStorage.getItem(STORAGE_KEY) === "1") {
+      unlockApp();
+      return;
+    }
+
+    setTimeout(() => {
+      if (input) input.focus();
+    }, 50);
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (input.value === ACCESS_CODE) {
+        localStorage.setItem(STORAGE_KEY, "1");
+        errorEl.style.display = "none";
+        unlockApp();
+      } else {
+        errorEl.style.display = "block";
+        input.select();
+      }
+    });
+  })();
+</script>
+
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" id="back" class="btn hidden" onclick="goB()">Zurück</button>
