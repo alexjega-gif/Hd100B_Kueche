@@ -1007,7 +1007,11 @@ window.openMenuRecipe = (recipeRef) => {
       }
 
       const blocks = items.map((doc) => {
-        const pdfUrl = encodeURI(doc.datei);
+        const basePdfUrl = encodeURI(doc.datei);
+const ver = doc.version ? encodeURIComponent(String(doc.version)) : "";
+const pdfUrl = ver
+  ? `${basePdfUrl}${basePdfUrl.includes("?") ? "&" : "?"}v=${ver}`
+  : basePdfUrl;
         const fileName = doc.datei.split("/").pop();
         const hinweis = t(doc.hinweis);
         const linkedRecipes = Array.isArray(doc.rezepte) ? doc.rezepte : [];

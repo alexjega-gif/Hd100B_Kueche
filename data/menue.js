@@ -2,6 +2,7 @@ const MENUE_DOKUMENTE = [
   {
     id: "bpa_menue",
     datei: "docs/menue/bpa_menue.pdf",
+    version: "2",
     titel: { de: "BPA Menü", en: "BPA Menu" },
     hinweis: {
       de: "Aktuelle BPA-Menükarte (PDF)",
