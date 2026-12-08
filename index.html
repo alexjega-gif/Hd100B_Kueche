@@ -82,6 +82,22 @@
       width: 100%;
     }
 
+    .sidebar-group-mid {
+      gap: 16px;
+    }
+
+    .sidebar-group-bottom {
+      gap: 12px;
+    }
+
+    .side-link-top {
+      margin-bottom: 36px;
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+      border-color: rgba(96, 165, 250, 0.35);
+      font-size: 0.95rem;
+    }
+
     .side-btn {
       appearance: none;
       width: 38px;
@@ -649,12 +665,15 @@
   })();
 </script>
 
-  <div class="app-shell">
+ <div class="app-shell">
     <aside id="sidebar" class="sidebar" aria-label="Navigation">
       <div class="sidebar-group">
         <a id="side-menu-link" class="side-btn side-link-top" href="https://100biere.de" target="_blank" rel="noopener" title="Speisekarte">
           <img src="icons/B100.png" alt="Speisekarte" class="side-icon-img" />
         </a>
+      </div>
+
+      <div class="sidebar-group sidebar-group-mid">
         <button type="button" id="nav-start" class="side-btn" title="Start" onclick="navigateTo('start')">
           <img src="icons/home.png" alt="Start" class="side-icon-img" />
         </button>
@@ -674,7 +693,8 @@
           <img src="icons/function_sheet.png" alt="Function Sheet" class="side-icon-img" />
         </button>
       </div>
-      <div class="sidebar-group">
+
+      <div class="sidebar-group sidebar-group-bottom">
         <button type="button" id="side-lang-btn" class="side-btn side-lang-btn" title="Sprache" onclick="toggleLang()">DE</button>
         <button type="button" class="side-btn" title="Bemerkung / Idee" onclick="openNoteModal()">💡</button>
       </div>
