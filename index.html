@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#060b19" />
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Hd100B Küche</title>
@@ -968,8 +971,8 @@
 
     function updateSidebarAndChrome(view) {
       const ui = TEXTS[currentLang] || TEXTS.de;
-      const isRecipeArea = !["start", "function-sheet", "orders", "menu", "docs", "doc-cat"].includes(view);
-      document.body.classList.toggle("no-sidebar", isRecipeArea);
+      const isRecipeDetail = !["start", "function-sheet", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
+      document.body.classList.toggle("no-sidebar", isRecipeDetail);
 
       const topLink = document.getElementById("side-menu-link");
       if (topLink) {
@@ -979,7 +982,7 @@
 
       const map = {
         "nav-start": view === "start",
-        "nav-recipes": ["home", "list"].includes(view) || isRecipeArea,
+        "nav-recipes": ["home", "list"].includes(view) || isRecipeDetail,
         "nav-menu": view === "menu",
         "nav-docs": ["docs", "doc-cat"].includes(view),
         "nav-orders": view === "orders",
@@ -1010,7 +1013,7 @@
       }
     }
 
-    function renderSubBar(titleText, ui, showBack = true, showPrint = true) {
+    function renderSubBar(titleText, ui, showBack = true, showPrint = false) {
       return `
         <div class="sub-bar">
           <div>
@@ -1232,7 +1235,7 @@
 
     function renderFunctionSheetView(ui) {
       return `
-        ${renderSubBar(ui.fsTitle, ui, true, true)}
+        ${renderSubBar(ui.fsTitle, ui, true, false)}
         <div class="panel">
           <h2 class="panel-title">Blanko-Wochenblatt</h2>
           <p class="panel-sub">Leeres Function Sheet als PDF generieren.</p>
@@ -1281,7 +1284,7 @@
       }).join("");
 
       return `
-        ${renderSubBar(ui.ordersTitle, ui, true, true)}
+        ${renderSubBar(ui.ordersTitle, ui, true, false)}
         <div class="card-stack">
           ${cards}
         </div>
@@ -1306,7 +1309,7 @@
       `).join("");
 
       return `
-        ${renderSubBar(ui.docsTitle, ui, true, true)}
+        ${renderSubBar(ui.docsTitle, ui, true, false)}
         <div class="card-stack">
           <div class="clean-card purple" onclick="openFunctionSheet()">
             <div class="clean-card-row">
@@ -1374,7 +1377,7 @@
 
       if (items.length === 0) {
         return `
-          ${renderSubBar(ui.menuTitle, ui, true, true)}
+          ${renderSubBar(ui.menuTitle, ui, true, false)}
           <div class="panel">
             <h2 class="panel-title">${ui.cardMenuTitle}</h2>
             <p class="panel-sub" style="margin:0;">${currentLang === "de" ? "Noch kein Menü in data/menue.js hinterlegt." : "No menu configured in data/menue.js yet."}</p>
@@ -1435,7 +1438,7 @@
         `;
       }).join("");
 
-      return `${renderSubBar(ui.menuTitle, ui, true, true)}<div class="card-stack">${blocks}</div>`;
+      return `${renderSubBar(ui.menuTitle, ui, true, false)}<div class="card-stack">${blocks}</div>`;
     }
 
     function renderDocCategoryView(ui) {
@@ -1447,7 +1450,7 @@
 
       if (!grp || !grp.eintraege || grp.eintraege.length === 0) {
         return `
-          ${renderSubBar(heading, ui, true, true)}
+          ${renderSubBar(heading, ui, true, false)}
           <div class="panel">
             <h2 class="panel-title">${currentLang === "de" ? "Keine Dokumente hinterlegt" : "No documents available"}</h2>
           </div>
@@ -1475,7 +1478,7 @@
         `;
       }).join("");
 
-      return `${renderSubBar(heading, ui, true, true)}<div class="card-stack">${cards}</div>`;
+      return `${renderSubBar(heading, ui, true, false)}<div class="card-stack">${cards}</div>`;
     }
 
     function formatZubereitung(raw) {
@@ -1512,7 +1515,7 @@
         } else if (view === "home") {
           const stTitle = currentLang === "de" ? "POSTEN" : "STATIONS";
           app.innerHTML = `
-            ${renderSubBar(stTitle, ui, true, true)}
+            ${renderSubBar(stTitle, ui, true, false)}
             <div style="display:flex; gap:10px; margin-bottom:16px;">
               <input type="text" id="search-input" placeholder="${currentLang === "de" ? "Rezept suchen..." : "Search recipe..."}" oninput="handleSearch(this.value)" autocomplete="off" />
               <button type="button" class="btn" onclick="toggleLang()">${currentLang.toUpperCase()}</button>
@@ -1525,7 +1528,7 @@
             .filter((r) => r.posten === curP)
             .sort((a, b) => t(a.titel).localeCompare(t(b.titel), currentLang));
           app.innerHTML = `
-            ${renderSubBar(curP.toUpperCase(), ui, true, true)}
+            ${renderSubBar(curP.toUpperCase(), ui, true, false)}
             <div class="card-stack">
               ${list.map((r) => `
                 <div class="clean-card" onclick="openR('${r.id}')">
