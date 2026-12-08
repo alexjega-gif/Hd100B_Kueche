@@ -481,7 +481,7 @@
       border-bottom: none;
     }
 
-    .footer-bar {
+   .footer-bar {
       position: fixed;
       left: var(--sidebar-w);
       right: 0;
@@ -492,7 +492,9 @@
       backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: flex;
+      align-items: center;
       justify-content: center;
+      gap: 10px;
     }
 
     body.no-sidebar .footer-bar {
@@ -682,9 +684,8 @@
 
       <footer class="footer-bar">
         <button type="button" id="footer-note-btn" class="btn btn-sm"></button>
+        <button type="button" id="footer-back-btn" class="btn btn-sm hidden" onclick="goB()">← Zurück</button>
       </footer>
-    </div>
-  </div>
 
   <div id="recipeNoteOverlay" class="modal-overlay" onclick="closeNoteModalOnBackdrop(event)">
     <div class="modal-card" onclick="event.stopPropagation()">
@@ -1000,32 +1001,37 @@
 
     function updateFooterButton(view) {
       const footerBtn = document.getElementById("footer-note-btn");
-      if (!footerBtn) return;
+      const backBtn = document.getElementById("footer-back-btn");
       const ui = TEXTS[currentLang] || TEXTS.de;
       const isRecipeDetail = !["start", "function-sheet", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
 
-      if (isRecipeDetail) {
-        footerBtn.textContent = ui.recipeBtn;
-        footerBtn.onclick = () => openNoteModal(view);
-      } else {
-        footerBtn.textContent = ui.generalBtn;
-        footerBtn.onclick = () => openNoteModal();
+      if (footerBtn) {
+        if (isRecipeDetail) {
+          footerBtn.textContent = ui.recipeBtn;
+          footerBtn.onclick = () => openNoteModal(view);
+        } else {
+          footerBtn.textContent = ui.generalBtn;
+          footerBtn.onclick = () => openNoteModal();
+        }
+      }
+
+      if (backBtn) {
+        backBtn.textContent = `← ${ui.backBtn}`;
+        backBtn.classList.toggle("hidden", view === "start");
       }
     }
 
-    function renderSubBar(titleText, ui, showBack = true, showPrint = false) {
+   function renderSubBar(titleText, ui, showBack = false, showPrint = false) {
       return `
         <div class="sub-bar">
-          <div>
-            ${showBack ? `<button type="button" class="btn btn-sm" onclick="goB()">← ${ui.backBtn}</button>` : `<span></span>`}
-          </div>
+          <div></div>
           <h1 class="sub-title">${titleText}</h1>
           <div>
             ${showPrint ? `<button type="button" class="btn btn-sm" onclick="window.print()" title="Drucken">🖨️</button>` : `<span></span>`}
           </div>
         </div>
       `;
-    }
+    }	
 
     function renderHeroWidget(ui) {
       const now = new Date();
