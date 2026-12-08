@@ -129,7 +129,20 @@
       background: rgba(15, 25, 48, 0.85);
       border-color: var(--border);
     }
+.side-icon-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+  filter: brightness(0) invert(1);
+  opacity: 0.85;
+  transition: opacity 0.15s ease;
+}
 
+.side-btn:hover .side-icon-img,
+.side-btn.active .side-icon-img {
+  opacity: 1;
+}
     .main-area {
       flex: 1;
       min-width: 0;
@@ -633,13 +646,27 @@
   <div class="app-shell">
     <aside id="sidebar" class="sidebar" aria-label="Navigation">
       <div class="sidebar-group">
-        <a id="side-menu-link" class="side-btn side-link-top" href="https://https://100biere.de/speisekarte/" target="_blank" rel="noopener" title="Speisekarte">🍽️</a>
-        <button type="button" id="nav-start" class="side-btn" title="Start" onclick="navigateTo('start')">🏠</button>
-        <button type="button" id="nav-recipes" class="side-btn" title="Rezepte" onclick="openRecipes()">🍳</button>
-        <button type="button" id="nav-menu" class="side-btn" title="Menü" onclick="openMenu()">📋</button>
-        <button type="button" id="nav-docs" class="side-btn" title="Dokumente" onclick="openDocs()">📁</button>
-        <button type="button" id="nav-orders" class="side-btn" title="Bestellungen" onclick="openOrders()">🛒</button>
-        <button type="button" id="nav-fs" class="side-btn" title="Function Sheet" onclick="openFunctionSheet()">📅</button>
+        <a id="side-menu-link" class="side-btn side-link-top" href="https://100biere.de" target="_blank" rel="noopener" title="Speisekarte">
+          <img src="icons/B100.png" alt="Speisekarte" class="side-icon-img" />
+        </a>
+        <button type="button" id="nav-start" class="side-btn" title="Start" onclick="navigateTo('start')">
+          <img src="icons/home.png" alt="Start" class="side-icon-img" />
+        </button>
+        <button type="button" id="nav-recipes" class="side-btn" title="Rezepte" onclick="openRecipes()">
+          <img src="icons/rezepte.png" alt="Rezepte" class="side-icon-img" />
+        </button>
+        <button type="button" id="nav-menu" class="side-btn" title="Menü" onclick="openMenu()">
+          <img src="icons/menue.png" alt="Menü" class="side-icon-img" />
+        </button>
+        <button type="button" id="nav-docs" class="side-btn" title="Dokumente" onclick="openDocs()">
+          <img src="icons/dokumente.png" alt="Dokumente" class="side-icon-img" />
+        </button>
+        <button type="button" id="nav-orders" class="side-btn" title="Bestellungen" onclick="openOrders()">
+          <img src="icons/bestellung.png" alt="Bestellungen" class="side-icon-img" />
+        </button>
+        <button type="button" id="nav-fs" class="side-btn" title="Function Sheet" onclick="openFunctionSheet()">
+          <img src="icons/function_sheet.png" alt="Function Sheet" class="side-icon-img" />
+        </button>
       </div>
       <div class="sidebar-group">
         <button type="button" id="side-lang-btn" class="side-btn side-lang-btn" title="Sprache" onclick="toggleLang()">DE</button>
@@ -2020,3 +2047,4 @@
   </script>
 </body>
 </html>
+	
