@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Hd100B Küche</title>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <style>
+    :root {
+      --bg-primary: #09090d;
+      --bg-secondary: #12121a;
+      --card-bg: #171722;
+      --card-hover: #1e1e2c;
+      --gold: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.16);
+      --text-main: #f4f4f6;
+      --text-muted: #9a9aa8;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(212, 175, 55, 0.35);
+      --accent-purple: #a78bfa;
+      --accent-teal: #2dd4bf;
+      --accent-pink: #f472b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(124, 58, 237, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 85%, rgba(212, 175, 55, 0.10), transparent 45%),
+        var(--bg-primary);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: rgba(9, 9, 13, 0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 72px;
+    }
+
+    .topbar-right {
+      justify-content: flex-end;
+    }
+
+    .brand-logo {
+      height: 30px;
+      width: auto;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-align: center;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--text-main);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover {
+      background: var(--card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--gold);
+      color: #0b0b0f;
+      border-color: var(--gold);
+    }
+
+    .btn-primary:hover {
+      background: #e2be45;
+      border-color: #e2be45;
+    }
+
+    .btn-teal {
+      background: rgba(45, 212, 191, 0.14);
+      color: var(--accent-teal);
+      border-color: rgba(45, 212, 191, 0.35);
+    }
+
+    .btn-gold {
+      background: var(--gold-soft);
+      color: var(--gold);
+      border-color: var(--border-strong);
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 18px 96px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--bg-secondary);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.94rem;
+      font-family: inherit;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .clean-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .clean-card:hover, .clean-card.is-centered {
+      background: var(--card-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .clean-card.purple { border-left: 4px solid var(--accent-purple); }
+    .clean-card.teal { border-left: 4px solid var(--accent-teal); }
+    .clean-card.pink { border-left: 4px solid var(--accent-pink); }
+
+    .clean-card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .clean-card-kicker {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .clean-card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .clean-card-sub {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .clean-card-arrow {
+      font-size: 1.35rem;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .panel-sub {
+      margin: 0 0 12px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .status-box {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+    }
+
+    .status-box.ok {
+      border-color: rgba(45, 212, 191, 0.45);
+      color: var(--accent-teal);
+    }
+
+    .status-box.err {
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fca5a5;
+    }
+
+    .detail h2 {
+      margin: 0 0 14px;
+      color: var(--gold);
+      font-size: 1.45rem;
+    }
+
+    .detail h3 {
+      margin: 22px 0 10px;
+      font-size: 1.05rem;
+      color: var(--text-main);
+    }
+
+    .rechner-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .rechner-box input {
+      width: 110px;
+      text-align: right;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    #dynamic-z-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    #dynamic-z-list li {
+      display: flex;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #dynamic-z-list li:last-child {
+      border-bottom: none;
+    }
+
+    .footer-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      padding: 12px 18px;
+      background: rgba(9, 9, 13, 0.9);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .modal-field {
+      margin-bottom: 12px;
+    }
+
+    .modal-field label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" id="back" class="btn hidden" onclick="goB()">Zurück</button>
+      <div id="logo-div">
+        <img src="Logo100.png" alt="Logo" class="brand-logo" onerror="this.style.display='none'" />
+      </div>
+    </div>
+    <h1 id="titel" class="page-title">START</h1>
+    <div class="topbar-right">
+      <button type="button" id="lang-btn" class="btn" onclick="toggleLang()">DE</button>
+    </div>
+  </header>
+
+  <main id="app" class="container"></main>
+
+  <footer class="footer-bar">
+    <button type="button" id="footer-note-btn" class="btn"></button>
+  </footer>
+
+  <div id="recipeNoteOverlay" class="modal-overlay" onclick="closeNoteModalOnBackdrop(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <h2 id="noteModalTitle" class="panel-title">Neue Bemerkung / App-Idee</h2>
+      <div id="noteRecipeBadge" class="panel-sub" style="display:none;">
+        <span id="noteRecipeLabel">Rezept:</span> <strong id="noteTargetRecipe"></strong>
+      </div>
+
+      <div class="modal-field">
+        <label id="noteAuthorLabel" for="noteAuthor">Name / Kürzel (optional)</label>
+        <input type="text" id="noteAuthor" placeholder="z. B. Alex, Ali, Sri..." />
+      </div>
+
+      <div class="modal-field">
+        <label id="noteCategoryLabel" for="noteCategory">Art der Meldung</label>
+        <select id="noteCategory" onchange="handleNoteCategoryChange()"></select>
+      </div>
+
+      <div id="missingRecipeBox" class="modal-field" style="display:none;">
+        <label id="missingRecipeLabel" for="missingRecipeInput">Name des fehlenden Rezepts *</label>
+        <input type="text" id="missingRecipeInput" placeholder="z. B. Rahmwirsing..." />
+      </div>
+
+      <div class="modal-field">
+        <label id="noteTextLabel" for="noteText">Bemerkung *</label>
+        <textarea id="noteText" rows="4" placeholder="Was stimmt nicht, fehlt oder soll an der App verbessert werden?"></textarea>
+      </div>
+
+      <div id="noteError" class="status-box err"></div>
+
+      <div class="modal-actions">
+        <button type="button" id="noteCancelBtn" class="btn" onclick="closeNoteModal()">Abbrechen</button>
+        <button type="button" id="noteSendBtn" class="btn btn-primary" onclick="sendNoteByMail()">E-Mail öffnen</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/rezepte.js"></script>
+  <script src="data/dokumente.js"></script>
+<script src="data/menue.js"></script>
+  <script>
+    if (window.location.protocol !== "file:") {
+      const linkEl = document.createElement("link");
+      linkEl.rel = "manifest";
+      linkEl.href = "manifest.json";
+      document.head.appendChild(linkEl);
+    }
+
+    const LIEFERANTEN_LISTE = (typeof LIEFERANTEN !== "undefined" && Array.isArray(LIEFERANTEN))
+      ? LIEFERANTEN
+      : [
+          {
+            id: "barlu",
+            datei: "docs/bestellungen/BARLU_11_2026.pdf",
+            blankoDatei: "docs/bestellungen/BARLU_11_2026.pdf",
+            titel: { de: "BARLU", en: "BARLU" },
+            hinweis: { de: "Bestellschein BARLU", en: "BARLU order form" }
+          },
+          {
+            id: "wache",
+            datei: "docs/bestellungen/WACHE_11_2026-1.pdf",
+            blankoDatei: "docs/bestellungen/WACHE_11_2026-1.pdf",
+            titel: { de: "WACHE", en: "WACHE" },
+            hinweis: { de: "Fleisch-Bestellschein Wache", en: "Meat order form Wache" }
+          },
+          {
+            id: "metro",
+            datei: "docs/bestellungen/METRO_11_2026.pdf",
+            blankoDatei: "docs/bestellungen/METRO_11_2026.pdf",
+            titel: { de: "METRO", en: "METRO" },
+            hinweis: { de: "Bestellschein METRO", en: "METRO order form" }
+          },
+          {
+            id: "metro_gewuerz",
+            datei: "docs/bestellungen/METRO_GEWUERZ_11_2026.pdf",
+            blankoDatei: "docs/bestellungen/METRO_GEWUERZ_11_2026.pdf",
+            titel: { de: "METRO GEWÜRZE", en: "METRO SPICES" },
+            hinweis: { de: "Gewürz-Bestellschein", en: "Spices order sheet" }
+          },
+          {
+            id: "gemuese",
+            datei: "docs/bestellungen/GEMUESE_KHALED_11_2026.pdf",
+            blankoDatei: "docs/bestellungen/GEMUESE_KHALED_11_2026.pdf",
+            titel: { de: "GEMÜSE KHALED", en: "VEGETABLES KHALED" },
+            hinweis: { de: "Gemüse-Bestellliste", en: "Vegetable order list" }
+          }
+        ];
+
+    const REZEPTE_LISTE = (() => {
+      if (typeof rezepte !== "undefined" && Array.isArray(rezepte)) return rezepte;
+      if (typeof window.rezepte !== "undefined" && Array.isArray(window.rezepte)) return window.rezepte;
+      return [];
+    })();
+
+    let currentLang = localStorage.getItem("lang") || "de";
+    let stack = ["start"];
+    let curP = "";
+    let curDocCat = "";
+    let currentNoteRecipeId = null;
+    let currentNoteRecipeTitle = null;
+
+    const NOTE_MAIL_TO = "100bierekueche@gmail.com";
+    const ANDROID_READER_URL = "https://play.google.com/store/apps/details?id=com.adobe.reader";
+    const IOS_READER_URL = "https://apps.apple.com/de/app/acrobat-reader-pdf-converter/id469337564";
+
+    const TEXTS = {
+      de: {
+        startTitle: "START",
+        backBtn: "Zurück",
+        globalSearchPlaceholder: "Suchen (Rezepte, Bestellungen, Preislisten...)",
+        cardFsTitle: "Function Sheet",
+        cardFsSub: "Wochenblatt als PDF oder aus JSON erstellen",
+        cardOrdersTitle: "Bestellungen",
+        cardOrdersSub: "BARLU, WACHE, METRO & Gemüse Khaled",
+        cardRecipesTitle: "Rezepte",
+        cardRecipesSub: "Posten, Rezepturen & Mengenrechner",
+        cardMenuTitle: "Menü",
+        cardMenuSub: "Menüplanung & Karten",
+        cardDocsTitle: "Dokumente",
+        cardDocsSub: "Function Sheet, Bestelllisten & Unterlagen",
+        fsTitle: "FUNCTION SHEET",
+        ordersTitle: "BESTELLUNGEN",
+	menuTitle: "MENÜ",
+        docsTitle: "DOKUMENTE",
+        openPdf: "Öffnen",
+        blankoPdf: "Blanko",
+        downloadPdf: "Download",
+        adobeHint: "AcroForm-PDFs herunterladen und in Adobe Acrobat öffnen:",
+        recipeBtn: "⚠️ Bemerkung / Fehler melden",
+        generalBtn: "💡 Fehlendes Rezept / App-Idee",
+        modalRecipeTitle: "Bemerkung zum Rezept",
+        modalGeneralTitle: "Neue Bemerkung / App-Idee",
+        recipePrefix: "Rezept:",
+        authorLabel: "Name / Kürzel (optional)",
+        authorPlaceholder: "z. B. Alex, Ali, Sri...",
+        categoryLabel: "Art der Meldung",
+        missingRecipeLabel: "Name des fehlenden Rezepts *",
+        missingRecipePlaceholder: "z. B. Rahmwirsing...",
+        textLabel: "Bemerkung *",
+        textPlaceholder: "Was stimmt nicht, fehlt oder soll an der App verbessert werden?",
+        cancelBtn: "Abbrechen",
+        sendBtn: "E-Mail öffnen",
+        errMissingRecipe: "Bitte gib den Namen des fehlenden Rezepts an.",
+        errNoText: "Bitte gib eine Bemerkung ein.",
+        recipeCats: [
+          "Menge / Grammatur falsch",
+          "Zutat fehlt / geändert",
+          "Arbeitsschritt / Zubereitung",
+          "Allergen / Hinweis",
+          "Sonstiges"
+        ],
+        generalCats: [
+          "Fehlendes Rezept",
+          "App-Verbesserung / UI",
+          "Fehler / Bug in der App",
+          "Sonstige Bemerkung"
+        ]
+      },
+      en: {
+        startTitle: "START",
+        backBtn: "Back",
+        globalSearchPlaceholder: "Search (recipes, orders, price lists...)",
+        cardFsTitle: "Function Sheet",
+        cardFsSub: "Create weekly sheet as PDF or from JSON",
+        cardOrdersTitle: "Orders",
+        cardOrdersSub: "BARLU, WACHE, METRO & Vegetables Khaled",
+        cardRecipesTitle: "Recipes",
+        cardRecipesSub: "Stations, recipes & batch calculator",
+        cardDocsTitle: "Documents",
+        cardDocsSub: "Function sheet, order forms & files",
+        fsTitle: "FUNCTION SHEET",
+        ordersTitle: "ORDERS",
+	cardMenuTitle: "Menu",
+	cardMenuSub: "Menu planning & cards",
+        docsTitle: "DOCUMENTS",
+        openPdf: "Open",
+        blankoPdf: "Blank",
+        downloadPdf: "Download",
+        adobeHint: "Download AcroForm PDFs and open in Adobe Acrobat:",
+        recipeBtn: "⚠️ Report Issue / Note",
+        generalBtn: "💡 Missing Recipe / App Idea",
+        modalRecipeTitle: "Recipe Note",
+        modalGeneralTitle: "New Note / App Feedback",
+        recipePrefix: "Recipe:",
+        authorLabel: "Name / Initials (optional)",
+        authorPlaceholder: "e.g. Alex, Ali, Sri...",
+        categoryLabel: "Category",
+        missingRecipeLabel: "Missing recipe name *",
+        missingRecipePlaceholder: "e.g. Creamed Savoy cabbage...",
+        textLabel: "Note *",
+        textPlaceholder: "What is wrong, missing, or can be improved in the app?",
+        cancelBtn: "Cancel",
+        sendBtn: "Open Email",
+        errMissingRecipe: "Please enter the name of the missing recipe.",
+        errNoText: "Please enter a note.",
+        recipeCats: [
+          "Wrong quantity / weight",
+          "Ingredient missing / changed",
+          "Preparation step",
+          "Allergen / note",
+          "Other"
+        ],
+        generalCats: [
+          "Missing recipe",
+          "App improvement / UI",
+          "App bug / error",
+          "Other note"
+        ]
+      }
+    };
+
+    const t = (field) => {
+      if (typeof field === "object" && field !== null) {
+        return field[currentLang] || field.de || field.en || "";
+      }
+      return field !== undefined && field !== null ? String(field) : "";
+    };
+
+    function navigateTo(viewName, extraState = {}) {
+      stack.push(viewName);
+      history.pushState({ view: viewName, ...extraState }, "");
+      render();
+    }
+
+    window.openFunctionSheet = () => navigateTo("function-sheet");
+    window.openOrders = () => navigateTo("orders");
+    window.openRecipes = () => navigateTo("home");
+window.openMenu = () => navigateTo("menu");
+    window.openDocs = () => navigateTo("docs");
+    window.openDocCat = (kat) => {
+      curDocCat = kat;
+      navigateTo("doc-cat", { curDocCat: kat });
+    };
+
+    window.openP = (p) => {
+      curP = p;
+      navigateTo("list", { curP: p });
+    };
+
+    window.openR = (id) => {
+      navigateTo(String(id));
+    };
+
+    window.goB = () => {
+      if (stack.length > 1) {
+        history.back();
+      }
+    };
+
+    window.addEventListener("popstate", (event) => {
+      if (stack.length > 1) {
+        stack.pop();
+        if (event.state && event.state.curP) {
+          curP = event.state.curP;
+        }
+        if (event.state && event.state.curDocCat) {
+          curDocCat = event.state.curDocCat;
+        }
+        render();
+      }
+    });
+
+    window.toggleLang = () => {
+      currentLang = currentLang === "de" ? "en" : "de";
+      localStorage.setItem("lang", currentLang);
+      render();
+    };
+
+    function updateFooterButton(view) {
+      const footerBtn = document.getElementById("footer-note-btn");
+      if (!footerBtn) return;
+      const ui = TEXTS[currentLang] || TEXTS.de;
+      const isRecipeDetail = !["start", "function-sheet", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
+
+      if (isRecipeDetail) {
+        footerBtn.textContent = ui.recipeBtn;
+        footerBtn.onclick = () => openNoteModal(view);
+      } else {
+        footerBtn.textContent = ui.generalBtn;
+        footerBtn.onclick = () => openNoteModal();
+      }
+    }
+
+    function renderStartCards(ui) {
+      return `
+        <div class="grid-2">
+          <div class="clean-card" onclick="openRecipes()" style="padding:24px 22px;">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title" style="color:var(--gold); font-size:1.3rem;">${ui.cardRecipesTitle}</h2>
+                <p class="clean-card-sub" style="margin-top:4px;">${ui.cardRecipesSub}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+
+          <div class="clean-card teal" onclick="openMenu()" style="padding:24px 22px;">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title" style="color:var(--gold); font-size:1.3rem;">${ui.cardMenuTitle}</h2>
+                <p class="clean-card-sub" style="margin-top:4px;">${ui.cardMenuSub}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+
+          <div class="clean-card purple" onclick="openDocs()" style="padding:24px 22px;">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title" style="font-size:1.3rem;">${ui.cardDocsTitle}</h2>
+                <p class="clean-card-sub" style="margin-top:4px;">${ui.cardDocsSub}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStartView(ui) {
+      return `
+        <div style="margin-bottom:16px;">
+          <input type="text" id="global-search-input" placeholder="${ui.globalSearchPlaceholder}" oninput="handleGlobalSearch(this.value)" autocomplete="off" />
+        </div>
+        <div id="start-content">
+          ${renderStartCards(ui)}
+        </div>
+      `;
+    }
+
+    window.handleGlobalSearch = (query) => {
+      const content = document.getElementById("start-content");
+      if (!content) return;
+      const ui = TEXTS[currentLang] || TEXTS.de;
+      const q = query.toLowerCase().trim();
+
+      if (q.length < 2) {
+        content.innerHTML = renderStartCards(ui);
+        scheduleFocusUpdate();
+        return;
+      }
+
+      const results = [];
+
+      REZEPTE_LISTE.forEach((r) => {
+        const titelDe = (r.titel && r.titel.de) ? r.titel.de.toLowerCase() : "";
+        const titelEn = (r.titel && r.titel.en) ? r.titel.en.toLowerCase() : "";
+        const titel = t(r.titel);
+        const posten = r.posten || "";
+        const zutatenMatch = Array.isArray(r.z) && r.z.some((item) => {
+          const nDe = (item.n && item.n.de) ? item.n.de.toLowerCase() : "";
+          const nEn = (item.n && item.n.en) ? item.n.en.toLowerCase() : "";
+          return nDe.includes(q) || nEn.includes(q);
+        });
+
+        if (
+          titelDe.includes(q) ||
+          titelEn.includes(q) ||
+          titel.toLowerCase().includes(q) ||
+          posten.toLowerCase().includes(q) ||
+          zutatenMatch
+        ) {
+          results.push(`
+            <div class="clean-card" onclick="openR('${r.id}')">
+              <div class="clean-card-row">
+                <div>
+                  <span class="clean-card-kicker" style="color:var(--gold);">${currentLang === "de" ? "Rezept" : "Recipe"} · ${posten}</span>
+                  <div class="clean-card-title" style="margin-top:2px;">${titel}</div>
+                </div>
+                <span class="clean-card-arrow">›</span>
+              </div>
+            </div>
+          `);
+        }
+      });
+
+      if ("function sheet wochenblatt json blanko".includes(q) || q.includes("function")) {
+        results.push(`
+          <div class="clean-card purple" onclick="openFunctionSheet()">
+            <div class="clean-card-row">
+              <div>
+                <span class="clean-card-kicker" style="color:#c4b5fd;">${ui.docsTitle}</span>
+                <div class="clean-card-title" style="margin-top:2px;">${ui.cardFsTitle}</div>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+        `);
+      }
+
+      LIEFERANTEN_LISTE.forEach((item) => {
+        const titel = t(item.titel);
+        const hinweis = t(item.hinweis);
+        if (
+          titel.toLowerCase().includes(q) ||
+          hinweis.toLowerCase().includes(q) ||
+          "bestellung bestellzettel lieferanten".includes(q)
+        ) {
+          const pdfUrl = encodeURI(item.datei);
+          results.push(`
+            <div class="clean-card teal" onclick="window.open('${pdfUrl}', '_blank', 'noopener')">
+              <div class="clean-card-row">
+                <div>
+                  <span class="clean-card-kicker" style="color:#5eead4;">${ui.cardOrdersTitle} · PDF</span>
+                  <div class="clean-card-title" style="margin-top:2px;">${titel}</div>
+                </div>
+                <span class="clean-card-arrow">↗</span>
+              </div>
+            </div>
+          `);
+        }
+      });
+
+      const groups = (typeof BETRIEBS_DOKUMENTE !== "undefined" && Array.isArray(BETRIEBS_DOKUMENTE))
+        ? BETRIEBS_DOKUMENTE
+        : [];
+      groups.forEach((grp) => {
+        const katTitel = t(grp.kategorieTitel);
+        (grp.eintraege || []).forEach((doc) => {
+          const docTitel = t(doc.titel);
+          const docHinweis = t(doc.hinweis);
+          if (
+            docTitel.toLowerCase().includes(q) ||
+            katTitel.toLowerCase().includes(q) ||
+            docHinweis.toLowerCase().includes(q)
+          ) {
+            const pdfUrl = encodeURI(doc.datei);
+            results.push(`
+              <div class="clean-card pink" onclick="window.open('${pdfUrl}', '_blank', 'noopener')">
+                <div class="clean-card-row">
+                  <div>
+                    <span class="clean-card-kicker" style="color:#f9a8d4;">${katTitel} · PDF</span>
+                    <div class="clean-card-title" style="margin-top:2px;">${docTitel}</div>
+                  </div>
+                  <span class="clean-card-arrow">↗</span>
+                </div>
+              </div>
+            `);
+          }
+        });
+      });
+
+      if (results.length === 0) {
+        content.innerHTML = `
+          <div class="panel" style="text-align:center;">
+            <p class="panel-sub" style="margin:0;">${currentLang === "de" ? "Keine Treffer gefunden." : "No results found."}</p>
+          </div>
+        `;
+      } else {
+        content.innerHTML = `<div class="card-stack">${results.join("")}</div>`;
+        scheduleFocusUpdate();
+      }
+    };
+
+    function renderFunctionSheetView() {
+      return `
+        <div class="panel">
+          <h2 class="panel-title">Blanko-Wochenblatt</h2>
+          <p class="panel-sub">Leeres Function Sheet als PDF generieren.</p>
+          <button type="button" class="btn btn-primary" onclick="erstelleFunctionSheetPdf({}, true)">Blanko-PDF erstellen</button>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">Function Sheet aus JSON</h2>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <label for="fsJsonFile" class="btn btn-primary">JSON-Datei öffnen</label>
+            <input type="file" id="fsJsonFile" accept=".json,application/json" style="display:none;" onchange="handleFsFileUpload(event)" />
+          </div>
+          <textarea id="fsJsonText" rows="7" placeholder='{"kw": "50", "tage": { "Montag": { "datum": "07.12.2026", "eintraege": [] } }}'></textarea>
+          <div style="margin-top:10px;">
+            <button type="button" class="btn" onclick="handleFsTextCreate()">PDF erstellen</button>
+          </div>
+          <div id="fsStatusBox" class="status-box"></div>
+        </div>
+      `;
+    }
+
+    function renderOrdersView(ui) {
+      const cards = LIEFERANTEN_LISTE.map((item) => {
+        const pdfUrl = encodeURI(item.datei);
+        const blankoUrl = encodeURI(item.blankoDatei || item.datei);
+        const fileName = item.datei.split("/").pop();
+        const hinweis = t(item.hinweis);
+
+        return `
+          <div class="clean-card teal" onclick="window.open('${pdfUrl}', '_blank', 'noopener')">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title" style="color:var(--gold);">${t(item.titel)}</h2>
+                ${hinweis ? `<p class="clean-card-sub" style="margin-top:3px;">${hinweis}</p>` : ""}
+              </div>
+              <div class="card-actions" onclick="event.stopPropagation()">
+                <a class="btn btn-primary" href="${pdfUrl}" target="_blank" rel="noopener">${ui.openPdf}</a>
+                <a class="btn btn-teal" href="${blankoUrl}" target="_blank" rel="noopener">${ui.blankoPdf}</a>
+                <a class="btn" href="${pdfUrl}" download="${fileName}">${ui.downloadPdf}</a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="card-stack">
+          ${cards}
+        </div>
+      `;
+    }
+
+    function renderDocsView(ui) {
+      const groups = (typeof BETRIEBS_DOKUMENTE !== "undefined" && Array.isArray(BETRIEBS_DOKUMENTE))
+        ? BETRIEBS_DOKUMENTE
+        : [];
+
+      const dynamicCards = groups.map((grp) => `
+        <div class="clean-card pink" onclick="openDocCat('${grp.kategorie}')">
+          <div class="clean-card-row">
+            <div>
+              <h2 class="clean-card-title">${t(grp.kategorieTitel)}</h2>
+              <p class="clean-card-sub" style="margin-top:3px;">${(grp.eintraege || []).length} ${currentLang === "de" ? "Dokumente" : "documents"}</p>
+            </div>
+            <span class="clean-card-arrow">›</span>
+          </div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="card-stack">
+          <div class="clean-card purple" onclick="openFunctionSheet()">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title">${ui.cardFsTitle}</h2>
+                <p class="clean-card-sub" style="margin-top:3px;">${ui.cardFsSub}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+
+          <div class="clean-card teal" onclick="openOrders()">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title">${ui.cardOrdersTitle}</h2>
+                <p class="clean-card-sub" style="margin-top:3px;">${ui.cardOrdersSub}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+
+          ${dynamicCards}
+
+          <div class="panel" style="border-color:rgba(240,196,77,0.32); padding:14px 18px; margin-bottom:0;">
+            <div class="clean-card-row">
+              <p class="panel-sub" style="margin:0; flex:1 1 220px;">${ui.adobeHint}</p>
+              <div class="card-actions" style="margin:0;">
+                <a class="btn btn-gold" href="${ANDROID_READER_URL}" target="_blank" rel="noopener">Android</a>
+                <a class="btn btn-gold" href="${IOS_READER_URL}" target="_blank" rel="noopener">iPhone</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+window.openMenuRecipe = (recipeRef) => {
+      const refStr = String(recipeRef || "").trim();
+      if (!refStr) return;
+
+      let target = REZEPTE_LISTE.find((r) => String(r.id) === refStr);
+
+      if (!target) {
+        const refLower = refStr.toLowerCase();
+        target = REZEPTE_LISTE.find((r) => {
+          const de = (r.titel && r.titel.de) ? String(r.titel.de).toLowerCase() : "";
+          const en = (r.titel && r.titel.en) ? String(r.titel.en).toLowerCase() : "";
+          return de === refLower || en === refLower || de.includes(refLower) || en.includes(refLower);
+        });
+      }
+
+      if (target) {
+        openR(target.id);
+      } else {
+        alert(currentLang === "de"
+          ? `Rezept "${refStr}" wurde in data/rezepte.js noch nicht gefunden.`
+          : `Recipe "${refStr}" was not found in data/rezepte.js yet.`);
+      }
+    };
+
+    function renderMenuView(ui) {
+      const items = (typeof MENUE_DOKUMENTE !== "undefined" && Array.isArray(MENUE_DOKUMENTE))
+        ? MENUE_DOKUMENTE
+        : [];
+
+      if (items.length === 0) {
+        return `
+          <div class="panel">
+            <h2 class="panel-title">${ui.cardMenuTitle}</h2>
+            <p class="panel-sub" style="margin:0;">${currentLang === "de" ? "Noch kein Menü in data/menue.js hinterlegt." : "No menu configured in data/menue.js yet."}</p>
+          </div>
+        `;
+      }
+
+      const blocks = items.map((doc) => {
+        const pdfUrl = encodeURI(doc.datei);
+        const fileName = doc.datei.split("/").pop();
+        const hinweis = t(doc.hinweis);
+        const linkedRecipes = Array.isArray(doc.rezepte) ? doc.rezepte : [];
+
+        const recipeButtonsHtml = linkedRecipes.length > 0
+          ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+              <div class="clean-card-kicker" style="color:var(--gold); margin-bottom:8px;">
+                ${currentLang === "de" ? "Rezepte zum Menü" : "Menu Recipes"}
+              </div>
+              <div class="card-actions" style="justify-content:flex-start;" onclick="event.stopPropagation()">
+                ${linkedRecipes.map((rec) => {
+                  const recObj = typeof rec === "object" && rec !== null
+                    ? rec
+                    : { id: rec, label: rec };
+                  const lookupKey = recObj.id || recObj.titel || t(recObj.label);
+                  const btnLabel = t(recObj.label) || t(recObj.titel) || String(lookupKey);
+                  const safeArg = String(lookupKey).replace(/'/g, "\\'");
+
+                  return `
+                    <button type="button" class="btn btn-gold" onclick="openMenuRecipe('${safeArg}')">
+                      ${btnLabel} ›
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          `
+          : "";
+
+        return `
+          <div class="clean-card teal" onclick="window.open('${pdfUrl}', '_blank', 'noopener')">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title" style="color:var(--gold);">${t(doc.titel)}</h2>
+                ${hinweis ? `<p class="clean-card-sub" style="margin-top:3px;">${hinweis}</p>` : ""}
+              </div>
+              <div class="card-actions" onclick="event.stopPropagation()">
+                <a class="btn btn-primary" href="${pdfUrl}" target="_blank" rel="noopener">${ui.openPdf}</a>
+                <a class="btn" href="${pdfUrl}" download="${fileName}">${ui.downloadPdf}</a>
+              </div>
+            </div>
+            ${recipeButtonsHtml}
+          </div>
+        `;
+      }).join("");
+
+      return `<div class="card-stack">${blocks}</div>`;
+    }
+
+    function renderDocCategoryView(ui) {
+      const groups = (typeof BETRIEBS_DOKUMENTE !== "undefined" && Array.isArray(BETRIEBS_DOKUMENTE))
+        ? BETRIEBS_DOKUMENTE
+        : [];
+      const grp = groups.find((g) => g.kategorie === curDocCat);
+
+      if (!grp || !grp.eintraege || grp.eintraege.length === 0) {
+        return `
+          <div class="panel">
+            <h2 class="panel-title">${currentLang === "de" ? "Keine Dokumente hinterlegt" : "No documents available"}</h2>
+          </div>
+        `;
+      }
+
+      const cards = grp.eintraege.map((doc) => {
+        const pdfUrl = encodeURI(doc.datei);
+        const fileName = doc.datei.split("/").pop();
+        const hinweis = t(doc.hinweis);
+
+        return `
+          <div class="clean-card pink" onclick="window.open('${pdfUrl}', '_blank', 'noopener')">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title" style="color:var(--gold);">${t(doc.titel)}</h2>
+                ${hinweis ? `<p class="clean-card-sub" style="margin-top:3px;">${hinweis}</p>` : ""}
+              </div>
+              <div class="card-actions" onclick="event.stopPropagation()">
+                <a class="btn btn-primary" href="${pdfUrl}" target="_blank" rel="noopener">${ui.openPdf}</a>
+                <a class="btn" href="${pdfUrl}" download="${fileName}">${ui.downloadPdf}</a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `<div class="card-stack">${cards}</div>`;
+    }
+
+  
+
+    function formatZubereitung(raw) {
+      const text = t(raw);
+      if (!text) return "";
+      if (/<br\s*\/?>/i.test(text) || /<\/p>/i.test(text)) {
+        return text.replace(/\n/g, "<br>");
+      }
+      return text.replace(/\n/g, "<br>");
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const tit = document.getElementById("titel");
+      const logo = document.getElementById("logo-div");
+      const back = document.getElementById("back");
+      const langBtn = document.getElementById("lang-btn");
+      const view = stack[stack.length - 1];
+      const ui = TEXTS[currentLang] || TEXTS.de;
+
+      try {
+        window.scrollTo(0, 0);
+        updateFooterButton(view);
+        back.innerText = ui.backBtn;
+
+        if (langBtn) {
+          langBtn.innerText = currentLang.toUpperCase();
+          if (view === "start") {
+            langBtn.classList.remove("hidden");
+          } else {
+            langBtn.classList.add("hidden");
+          }
+        }
+
+        if (view === "start") {
+          tit.innerText = ui.startTitle;
+          back.classList.add("hidden");
+          logo.classList.remove("hidden");
+          app.innerHTML = renderStartView(ui);
+        } else if (view === "function-sheet") {
+          tit.innerText = ui.fsTitle;
+          back.classList.remove("hidden");
+          logo.classList.add("hidden");
+          app.innerHTML = renderFunctionSheetView();
+        } else if (view === "orders") {
+          tit.innerText = ui.ordersTitle;
+          back.classList.remove("hidden");
+          logo.classList.add("hidden");
+          app.innerHTML = renderOrdersView(ui);
+        } else if (view === "menu") {
+          tit.innerText = ui.menuTitle || (currentLang === "de" ? "MENÜ" : "MENU");
+          back.classList.remove("hidden");
+          logo.classList.add("hidden");
+          app.innerHTML = renderMenuView(ui);
+        } else if (view === "docs") {
+          tit.innerText = ui.docsTitle;
+          back.classList.remove("hidden");
+          logo.classList.add("hidden");
+          app.innerHTML = renderDocsView(ui);
+        } else if (view === "doc-cat") {
+          const grp = (typeof BETRIEBS_DOKUMENTE !== "undefined" && Array.isArray(BETRIEBS_DOKUMENTE))
+            ? BETRIEBS_DOKUMENTE.find((g) => g.kategorie === curDocCat)
+            : null;
+          tit.innerText = grp ? t(grp.kategorieTitel).toUpperCase() : ui.docsTitle;
+          back.classList.remove("hidden");
+          logo.classList.add("hidden");
+          app.innerHTML = renderDocCategoryView(ui);
+        } else if (view === "home") {
+          tit.innerText = currentLang === "de" ? "POSTEN" : "STATIONS";
+          back.classList.remove("hidden");
+          logo.classList.add("hidden");
+          app.innerHTML = `
+            <div style="display:flex; gap:10px; margin-bottom:16px;">
+              <input type="text" id="search-input" placeholder="${currentLang === "de" ? "Rezept suchen..." : "Search recipe..."}" oninput="handleSearch(this.value)" autocomplete="off" />
+              <button type="button" class="btn" onclick="toggleLang()">${currentLang.toUpperCase()}</button>
+            </div>
+            <div id="home-content"></div>
+          `;
+          renderHomeContent();
+        } else if (view === "list") {
+          tit.innerText = curP.toUpperCase();
+          back.classList.remove("hidden");
+          logo.classList.add("hidden");
+          const list = REZEPTE_LISTE
+            .filter((r) => r.posten === curP)
+            .sort((a, b) => t(a.titel).localeCompare(t(b.titel), currentLang));
+          app.innerHTML = `
+            <div class="card-stack">
+              ${list.map((r) => `
+                <div class="clean-card" onclick="openR('${r.id}')">
+                  <div class="clean-card-row">
+                    <div class="clean-card-title">${t(r.titel)}</div>
+                    <span class="clean-card-arrow">›</span>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        } else {
+          const r = REZEPTE_LISTE.find((i) => String(i.id) === String(view));
+          if (r) {
+            tit.innerText = currentLang === "de" ? "REZEPT" : "RECIPE";
+            back.classList.remove("hidden");
+            logo.classList.add("hidden");
+            app.innerHTML = `
+              <div class="detail">
+                <h2>${t(r.titel)}</h2>
+                <div class="rechner-box">
+                  <span>${currentLang === "de" ? "Faktor / Menge:" : "Factor / Amount:"}</span>
+                  <input type="number" id="menge-input" value="1" step="0.1" oninput="liveUpdate('${r.id}')" />
+                </div>
+                <h3>${currentLang === "de" ? "Zutaten" : "Ingredients"}</h3>
+                <ul id="dynamic-z-list">${renderZutaten(r, 1)}</ul>
+                <h3>${currentLang === "de" ? "Zubereitung" : "Preparation"}</h3>
+                <p style="line-height:1.7;">${formatZubereitung(r.a)}</p>
+              </div>
+            `;
+          }
+        }
+        scheduleFocusUpdate();
+      } catch (err) {
+        if (app) {
+          app.innerHTML = `
+            <div class="panel" style="border-color:rgba(248,113,113,0.5);">
+              <h2 class="panel-title" style="color:#fca5a5;">Render-Fehler</h2>
+              <p class="panel-sub" style="margin:0;">${err.message}</p>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function renderHomeContent() {
+      const content = document.getElementById("home-content");
+      if (!content) return;
+      if (REZEPTE_LISTE.length === 0) {
+        content.innerHTML = `
+          <div class="panel">
+            <h2 class="panel-title">Noch keine Rezepte geladen</h2>
+            <p class="panel-sub">Lege deine Rezepte in <code>data/rezepte.js</code> als <code>const rezepte = [ ... ];</code> ab – danach erscheinen hier sofort alle Posten.</p>
+          </div>
+        `;
+        return;
+      }
+      const pSet = [...new Set(REZEPTE_LISTE.map((r) => r.posten))].filter(Boolean).sort();
+      content.innerHTML = `
+        <div class="grid-2">
+          ${pSet.map((p) => {
+            const count = REZEPTE_LISTE.filter((r) => r.posten === p).length;
+            return `
+              <div class="clean-card" onclick="openP('${p}')">
+                <div class="clean-card-row">
+                  <div>
+                    <div class="clean-card-title" style="color:var(--gold); text-transform:uppercase; letter-spacing:0.6px;">${p}</div>
+                    <p class="clean-card-sub" style="margin-top:3px;">${count} ${currentLang === "de" ? "Rezepte" : "recipes"}</p>
+                  </div>
+                  <span class="clean-card-arrow">›</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+      scheduleFocusUpdate();
+    }
+
+    window.handleSearch = (query) => {
+      const content = document.getElementById("home-content");
+      if (!content) return;
+      const q = query.toLowerCase().trim();
+      if (q.length < 2) {
+        renderHomeContent();
+        return;
+      }
+      const filtered = REZEPTE_LISTE.filter((r) => {
+        const titelDe = (r.titel && r.titel.de) ? r.titel.de.toLowerCase() : "";
+        const titelEn = (r.titel && r.titel.en) ? r.titel.en.toLowerCase() : "";
+        const zMatch = Array.isArray(r.z) && r.z.some((item) => {
+          const nDe = (item.n && item.n.de) ? item.n.de.toLowerCase() : "";
+          const nEn = (item.n && item.n.en) ? item.n.en.toLowerCase() : "";
+          return nDe.includes(q) || nEn.includes(q);
+        });
+        return titelDe.includes(q) || titelEn.includes(q) || t(r.titel).toLowerCase().includes(q) || zMatch;
+      });
+      content.innerHTML = `
+        <div class="card-stack">
+          ${filtered.map((r) => `
+            <div class="clean-card" onclick="openR('${r.id}')">
+              <div class="clean-card-row">
+                <div>
+                  <span class="clean-card-kicker" style="color:var(--gold);">${r.posten}</span>
+                  <div class="clean-card-title" style="margin-top:2px;">${t(r.titel)}</div>
+                </div>
+                <span class="clean-card-arrow">›</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      scheduleFocusUpdate();
+    };
+
+    function renderZutaten(r, faktor) {
+      if (!Array.isArray(r.z)) return "";
+      return r.z.map((i, index) => {
+        const einheitText = t(i.e);
+        const basisMenge = typeof i.m === "number" ? i.m : parseFloat(String(i.m || "0").replace(",", "."));
+        const istNB =
+          !basisMenge ||
+          basisMenge === 0 ||
+          einheitText.toLowerCase().includes("n.b") ||
+          einheitText.toLowerCase().includes("a.n") ||
+          einheitText.toLowerCase().includes("t.t");
+
+        let wertAnzeige;
+        if (istNB) {
+          wertAnzeige = `<span style="width:120px; display:inline-block; color:var(--gold); font-weight:600;">${einheitText || "n.B.:"}</span>`;
+        } else {
+          const berechneterWert = (basisMenge * faktor).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+          wertAnzeige = `
+            <span style="display:inline-flex; align-items:center; width:120px;">
+              <input type="text"
+                value="${berechneterWert}"
+                onfocus="setTimeout(() => this.select(), 50)"
+                onchange="recalcByIngredient('${r.id}', ${index}, this.value.replace(',', '.'))"
+                style="width:58px; padding:4px 6px; margin-right:6px; text-align:left; color:var(--gold); font-weight:700;" />
+              <b style="color:var(--gold); font-weight:600;">${einheitText}</b>
+            </span>
+          `;
+        }
+        return `<li>${wertAnzeige}<span style="flex-grow:1; padding-left:14px;">${t(i.n)}</span></li>`;
+      }).join("");
+    }
+
+    window.liveUpdate = (id) => {
+      const r = REZEPTE_LISTE.find((i) => String(i.id) === String(id));
+      if (!r) return;
+      const faktor = parseFloat(String(document.getElementById("menge-input").value).replace(",", ".")) || 0;
+      document.getElementById("dynamic-z-list").innerHTML = renderZutaten(r, faktor);
+    };
+
+    window.recalcByIngredient = (id, zutatIndex, neuerWert) => {
+      const r = REZEPTE_LISTE.find((i) => String(i.id) === String(id));
+      if (!r || !r.z || !r.z[zutatIndex]) return;
+      const rawBasis = r.z[zutatIndex].m;
+      const basisMenge = typeof rawBasis === "number" ? rawBasis : parseFloat(String(rawBasis || "0").replace(",", "."));
+      const eingabeMenge = parseFloat(String(neuerWert).replace(",", "."));
+      if (!isNaN(eingabeMenge) && basisMenge > 0) {
+        const neuerFaktor = eingabeMenge / basisMenge;
+        const mengeInput = document.getElementById("menge-input");
+        if (mengeInput) {
+          mengeInput.value = neuerFaktor.toFixed(2).replace(/\.?0+$/, "");
+        }
+        document.getElementById("dynamic-z-list").innerHTML = renderZutaten(r, neuerFaktor);
+      }
+    };
+
+    function zeigeFsStatus(text, typ = "info") {
+      const box = document.getElementById("fsStatusBox");
+      if (!box) return;
+      box.style.display = "block";
+      box.className = "status-box " + (typ === "ok" ? "ok" : typ === "err" ? "err" : "");
+      box.textContent = text;
+    }
+
+    window.handleFsFileUpload = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const daten = JSON.parse(text);
+        await erstelleFunctionSheetPdf(daten, false);
+      } catch (err) {
+        zeigeFsStatus("Fehler beim Lesen der JSON-Datei: " + err.message, "err");
+      } finally {
+        e.target.value = "";
+      }
+    };
+
+    window.handleFsTextCreate = async () => {
+      try {
+        const raw = document.getElementById("fsJsonText").value;
+        const daten = JSON.parse(raw);
+        await erstelleFunctionSheetPdf(daten, false);
+      } catch (err) {
+        zeigeFsStatus("Ungültiges JSON im Textfeld: " + err.message, "err");
+      }
+    };
+
+    window.erstelleFunctionSheetPdf = async (daten, isBlanko = false) => {
+      try {
+        if (!window.PDFLib) {
+          throw new Error("PDF-Lib nicht geladen.");
+        }
+        const { PDFDocument, StandardFonts, rgb } = PDFLib;
+        const kw = isBlanko ? "" : String(daten.kw || "").trim();
+        const tageDaten = daten.tage || {};
+
+        const pdfDoc = await PDFDocument.create();
+        pdfDoc.setTitle(isBlanko ? "Function Sheet Blanko" : `Function Sheet KW ${kw || "XX"}`);
+
+        const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+        const form = pdfDoc.getForm();
+
+        const breite = 595.28;
+        const hoehe = 841.89;
+        const randX = 28;
+        const randTop = 32;
+        const randBottom = 28;
+        const nutzBreite = breite - 2 * randX;
+
+        const page = pdfDoc.addPage([breite, hoehe]);
+        const kopfHoehe = 36;
+        const abstandNachKopf = 12;
+        const yKopfOben = hoehe - randTop;
+        const yKopfUnten = yKopfOben - kopfHoehe;
+
+        const goldFarbe = rgb(0.83, 0.69, 0.22);
+        const dunkelFill = rgb(0.11, 0.11, 0.16);
+        const hellZeile = rgb(0.97, 0.97, 0.98);
+        const weiss = rgb(1, 1, 1);
+        const randGrau = rgb(0.75, 0.75, 0.8);
+
+        page.drawRectangle({
+          x: randX,
+          y: yKopfUnten,
+          width: nutzBreite,
+          height: kopfHoehe,
+          color: dunkelFill,
+          borderColor: goldFarbe,
+          borderWidth: 1.2
+        });
+
+        const hauptTitel = isBlanko
+          ? "FUNCTION SHEET – BLANKO"
+          : `FUNCTION SHEET – KW ${kw || "XX"}`;
+        page.drawText(hauptTitel, {
+          x: randX + 12,
+          y: yKopfUnten + 12,
+          size: 13,
+          font: fontBold,
+          color: goldFarbe
+        });
+
+        const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+        const zeilenProTag = 4;
+        const verfuegbareHoehe = (yKopfUnten - abstandNachKopf) - randBottom;
+        const blockHoehe = verfuegbareHoehe / tage.length;
+        const tagesKopfH = 18;
+        const zeilenHoehe = (blockHoehe - tagesKopfH) / zeilenProTag;
+
+        const wTag = 115;
+        const wZeit = 75;
+        const wAnzahl = 65;
+        const wInfo = nutzBreite - wTag - wZeit - wAnzahl;
+
+        let yAktuell = yKopfUnten - abstandNachKopf;
+
+        for (let tIdx = 0; tIdx < tage.length; tIdx++) {
+          const tag = tage[tIdx];
+          const eintragTag = tageDaten[tag] || {};
+          const datumText = isBlanko ? "" : String(eintragTag.datum || "");
+          const eintraege = isBlanko ? [] : (Array.isArray(eintragTag.eintraege) ? eintragTag.eintraege : []);
+
+          page.drawRectangle({
+            x: randX,
+            y: yAktuell - tagesKopfH,
+            width: nutzBreite,
+            height: tagesKopfH,
+            color: dunkelFill,
+            borderColor: randGrau,
+            borderWidth: 0.75
+          });
+
+          const tagLabel = datumText ? `${tag} (${datumText})` : tag;
+          page.drawText(tagLabel, {
+            x: randX + 8,
+            y: yAktuell - 13,
+            size: 9.5,
+            font: fontBold,
+            color: weiss
+          });
+
+          const xTag = randX;
+          const xZeit = xTag + wTag;
+          const xAnzahl = xZeit + wZeit;
+          const xInfo = xAnzahl + wAnzahl;
+
+          for (let zIdx = 0; zIdx < zeilenProTag; zIdx++) {
+            const zeileNr = zIdx + 1;
+            const zeileYTop = yAktuell - tagesKopfH - zIdx * zeilenHoehe;
+            const zeileYUnten = zeileYTop - zeilenHoehe;
+            const bgCol = zIdx % 2 === 0 ? weiss : hellZeile;
+
+            page.drawRectangle({
+              x: randX,
+              y: zeileYUnten,
+              width: nutzBreite,
+              height: zeilenHoehe,
+              color: bgCol,
+              borderColor: randGrau,
+              borderWidth: 0.5
+            });
+
+            page.drawLine({ start: { x: xZeit, y: zeileYUnten }, end: { x: xZeit, y: zeileYTop }, thickness: 0.5, color: randGrau });
+            page.drawLine({ start: { x: xAnzahl, y: zeileYUnten }, end: { x: xAnzahl, y: zeileYTop }, thickness: 0.5, color: randGrau });
+            page.drawLine({ start: { x: xInfo, y: zeileYUnten }, end: { x: xInfo, y: zeileYTop }, thickness: 0.5, color: randGrau });
+
+            const eintrag = eintraege[zIdx] || {};
+            const padX = 3;
+            const padY = 2;
+            const feldH = Math.max(8, zeilenHoehe - 2 * padY);
+            const feldFont = Math.min(9, Math.max(7, feldH - 2));
+
+            const eventField = form.createTextField(`${tag}_Zeile${zeileNr}_Event`);
+            eventField.setText(String(eintrag.event || eintrag.titel || ""));
+            eventField.addToPage(page, { x: xTag + padX, y: zeileYUnten + padY, width: wTag - 2 * padX, height: feldH, borderWidth: 0 });
+            eventField.setFontSize(feldFont);
+
+            const zeitField = form.createTextField(`${tag}_Zeile${zeileNr}_Zeit`);
+            zeitField.setText(String(eintrag.zeit || ""));
+            zeitField.addToPage(page, { x: xZeit + padX, y: zeileYUnten + padY, width: wZeit - 2 * padX, height: feldH, borderWidth: 0 });
+            zeitField.setFontSize(feldFont);
+
+            const anzahlField = form.createTextField(`${tag}_Zeile${zeileNr}_Anzahl`);
+            anzahlField.setText(String(eintrag.anzahl || eintrag.pax || ""));
+            anzahlField.addToPage(page, { x: xAnzahl + padX, y: zeileYUnten + padY, width: wAnzahl - 2 * padX, height: feldH, borderWidth: 0 });
+            anzahlField.setFontSize(feldFont);
+
+            const infoField = form.createTextField(`${tag}_Zeile${zeileNr}_Info`);
+            infoField.setText(String(eintrag.info || ""));
+            infoField.addToPage(page, { x: xInfo + padX, y: zeileYUnten + padY, width: wInfo - 2 * padX, height: feldH, borderWidth: 0 });
+            infoField.setFontSize(feldFont);
+          }
+
+          yAktuell -= blockHoehe;
+        }
+
+        form.updateFieldAppearances(fontRegular);
+
+        const pdfBytes = await pdfDoc.save();
+        const blob = new Blob([pdfBytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+
+        const dateiName = isBlanko ? "Function_Sheet_Blanko.pdf" : `Function_Sheet_KW${kw || "XX"}.pdf`;
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = dateiName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        zeigeFsStatus(`Fertig: "${dateiName}" wurde erstellt und heruntergeladen.`, "ok");
+      } catch (err) {
+        zeigeFsStatus("PDF-Fehler: " + err.message, "err");
+      }
+    };
+
+    window.openNoteModal = (recipeId = null) => {
+      const ui = TEXTS[currentLang] || TEXTS.de;
+      const recipe = recipeId ? REZEPTE_LISTE.find((i) => String(i.id) === String(recipeId)) : null;
+
+      currentNoteRecipeId = recipe ? String(recipe.id) : null;
+      currentNoteRecipeTitle = recipe ? t(recipe.titel) : null;
+
+      document.getElementById("noteModalTitle").textContent = recipe ? ui.modalRecipeTitle : ui.modalGeneralTitle;
+      document.getElementById("noteRecipeLabel").textContent = ui.recipePrefix;
+      document.getElementById("noteAuthorLabel").textContent = ui.authorLabel;
+      document.getElementById("noteAuthor").placeholder = ui.authorPlaceholder;
+      document.getElementById("noteCategoryLabel").textContent = ui.categoryLabel;
+      document.getElementById("missingRecipeLabel").textContent = ui.missingRecipeLabel;
+      document.getElementById("missingRecipeInput").placeholder = ui.missingRecipePlaceholder;
+      document.getElementById("noteTextLabel").textContent = ui.textLabel;
+      document.getElementById("noteText").placeholder = ui.textPlaceholder;
+      document.getElementById("noteCancelBtn").textContent = ui.cancelBtn;
+      document.getElementById("noteSendBtn").textContent = ui.sendBtn;
+
+      const badgeEl = document.getElementById("noteRecipeBadge");
+      if (recipe) {
+        document.getElementById("noteTargetRecipe").textContent = currentNoteRecipeTitle;
+        badgeEl.style.display = "block";
+      } else {
+        badgeEl.style.display = "none";
+      }
+
+      const selectEl = document.getElementById("noteCategory");
+      selectEl.innerHTML = "";
+      const cats = recipe ? ui.recipeCats : ui.generalCats;
+      cats.forEach((cat) => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        selectEl.appendChild(opt);
+      });
+
+      document.getElementById("missingRecipeInput").value = "";
+      document.getElementById("noteText").value = "";
+      document.getElementById("noteError").style.display = "none";
+
+      handleNoteCategoryChange();
+      document.getElementById("recipeNoteOverlay").classList.add("active");
+    };
+
+    window.handleNoteCategoryChange = () => {
+      const category = document.getElementById("noteCategory").value;
+      const missingBox = document.getElementById("missingRecipeBox");
+      const showMissing = !currentNoteRecipeId && (category === "Fehlendes Rezept" || category === "Missing recipe");
+      missingBox.style.display = showMissing ? "block" : "none";
+    };
+
+    window.closeNoteModal = () => {
+      document.getElementById("recipeNoteOverlay").classList.remove("active");
+    };
+
+    window.closeNoteModalOnBackdrop = (event) => {
+      if (event.target.id === "recipeNoteOverlay") {
+        closeNoteModal();
+      }
+    };
+
+    window.sendNoteByMail = () => {
+      const ui = TEXTS[currentLang] || TEXTS.de;
+      const author = document.getElementById("noteAuthor").value.trim() || (currentLang === "de" ? "Nicht angegeben" : "Not specified");
+      const category = document.getElementById("noteCategory").value;
+      const missingRecipe = document.getElementById("missingRecipeInput").value.trim();
+      const noteText = document.getElementById("noteText").value.trim();
+      const errEl = document.getElementById("noteError");
+
+      const isMissingMode = !currentNoteRecipeId && (category === "Fehlendes Rezept" || category === "Missing recipe");
+      if (isMissingMode && !missingRecipe) {
+        errEl.textContent = ui.errMissingRecipe;
+        errEl.style.display = "block";
+        return;
+      }
+
+      if (!noteText) {
+        errEl.textContent = ui.errNoText;
+        errEl.style.display = "block";
+        return;
+      }
+
+      errEl.style.display = "none";
+
+      const subjectText = currentNoteRecipeTitle
+        ? `Hd100B Rezept-Meldung: ${currentNoteRecipeTitle}`
+        : missingRecipe
+          ? `Hd100B Fehlendes Rezept: ${missingRecipe}`
+          : `Hd100B App-Meldung (${category})`;
+
+      const bodyText =
+        `Kategorie: ${category}\n` +
+        `Von: ${author}\n` +
+        `----------------------------------------\n` +
+        `Bemerkung:\n${noteText}`;
+
+      window.location.href = `mailto:${NOTE_MAIL_TO}?subject=${encodeURIComponent(subjectText)}&body=${encodeURIComponent(bodyText)}`;
+      closeNoteModal();
+    };
+
+    window.exitAppSafe = () => {
+      if (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App) {
+        Capacitor.Plugins.App.exitApp();
+      }
+    };
+
+    let focusRafId = null;
+
+    function scheduleFocusUpdate() {
+      if (focusRafId !== null) return;
+      focusRafId = requestAnimationFrame(() => {
+        focusRafId = null;
+        updateCardFocus();
+      });
+    }
+
+    function updateCardFocus() {
+      const cards = document.querySelectorAll(".card-stack .clean-card");
+      if (cards.length < 3) return;
+
+      const centerY = window.innerHeight * 0.45;
+      let closestCard = null;
+      let minDistance = Infinity;
+
+      cards.forEach((card) => {
+        const rect = card.getBoundingClientRect();
+        const cardCenter = rect.top + rect.height * 0.5;
+        const dist = Math.abs(cardCenter - centerY);
+        card.classList.remove("is-centered");
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestCard = card;
+        }
+      });
+
+      if (closestCard && minDistance < 140) {
+        closestCard.classList.add("is-centered");
+      }
+    }
+
+    window.addEventListener("scroll", scheduleFocusUpdate, { passive: true });
+    window.addEventListener("resize", scheduleFocusUpdate, { passive: true });
+
+    history.replaceState({ view: "start" }, "");
+    render();
+  </script>
+</body>
+</html>
