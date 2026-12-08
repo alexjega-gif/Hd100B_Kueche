@@ -505,10 +505,11 @@
       </div>
     </div>
   </div>
-
+<script src="data/lieferanten.js"></script>
   <script src="data/rezepte.js"></script>
   <script src="data/dokumente.js"></script>
-<script src="data/menue.js"></script>
+  <script src="data/menue.js"></script>
+
   <script>
     if (window.location.protocol !== "file:") {
       const linkEl = document.createElement("link");
@@ -518,44 +519,8 @@
     }
 
     const LIEFERANTEN_LISTE = (typeof LIEFERANTEN !== "undefined" && Array.isArray(LIEFERANTEN))
-      ? LIEFERANTEN
-      : [
-          {
-            id: "barlu",
-            datei: "docs/bestellungen/BARLU_11_2026.pdf",
-            blankoDatei: "docs/bestellungen/BARLU_11_2026.pdf",
-            titel: { de: "BARLU", en: "BARLU" },
-            hinweis: { de: "Bestellschein BARLU", en: "BARLU order form" }
-          },
-          {
-            id: "wache",
-            datei: "docs/bestellungen/WACHE_11_2026-1.pdf",
-            blankoDatei: "docs/bestellungen/WACHE_11_2026-1.pdf",
-            titel: { de: "WACHE", en: "WACHE" },
-            hinweis: { de: "Fleisch-Bestellschein Wache", en: "Meat order form Wache" }
-          },
-          {
-            id: "metro",
-            datei: "docs/bestellungen/METRO_11_2026.pdf",
-            blankoDatei: "docs/bestellungen/METRO_11_2026.pdf",
-            titel: { de: "METRO", en: "METRO" },
-            hinweis: { de: "Bestellschein METRO", en: "METRO order form" }
-          },
-          {
-            id: "metro_gewuerz",
-            datei: "docs/bestellungen/METRO_GEWUERZ_11_2026.pdf",
-            blankoDatei: "docs/bestellungen/METRO_GEWUERZ_11_2026.pdf",
-            titel: { de: "METRO GEWÜRZE", en: "METRO SPICES" },
-            hinweis: { de: "Gewürz-Bestellschein", en: "Spices order sheet" }
-          },
-          {
-            id: "gemuese",
-            datei: "docs/bestellungen/GEMUESE_KHALED_11_2026.pdf",
-            blankoDatei: "docs/bestellungen/GEMUESE_KHALED_11_2026.pdf",
-            titel: { de: "GEMÜSE KHALED", en: "VEGETABLES KHALED" },
-            hinweis: { de: "Gemüse-Bestellliste", en: "Vegetable order list" }
-          }
-        ];
+  ? LIEFERANTEN
+  : [];
 
     const REZEPTE_LISTE = (() => {
       if (typeof rezepte !== "undefined" && Array.isArray(rezepte)) return rezepte;
@@ -594,7 +559,6 @@
 	menuTitle: "MENÜ",
         docsTitle: "DOKUMENTE",
         openPdf: "Öffnen",
-        blankoPdf: "Blanko",
         downloadPdf: "Download",
         adobeHint: "AcroForm-PDFs herunterladen und in Adobe Acrobat öffnen:",
         recipeBtn: "⚠️ Bemerkung / Fehler melden",
@@ -645,7 +609,6 @@
 	cardMenuSub: "Menu planning & cards",
         docsTitle: "DOCUMENTS",
         openPdf: "Open",
-        blankoPdf: "Blank",
         downloadPdf: "Download",
         adobeHint: "Download AcroForm PDFs and open in Adobe Acrobat:",
         recipeBtn: "⚠️ Report Issue / Note",
@@ -946,10 +909,13 @@ window.openMenu = () => navigateTo("menu");
       `;
     }
 
-    function renderOrdersView(ui) {
+   function renderOrdersView(ui) {
       const cards = LIEFERANTEN_LISTE.map((item) => {
-        const pdfUrl = encodeURI(item.datei);
-        const blankoUrl = encodeURI(item.blankoDatei || item.datei);
+        const basePdfUrl = encodeURI(item.datei);
+        const ver = item.version ? encodeURIComponent(String(item.version)) : "";
+        const pdfUrl = ver
+          ? `${basePdfUrl}${basePdfUrl.includes("?") ? "&" : "?"}v=${ver}`
+          : basePdfUrl;
         const fileName = item.datei.split("/").pop();
         const hinweis = t(item.hinweis);
 
@@ -962,8 +928,7 @@ window.openMenu = () => navigateTo("menu");
               </div>
               <div class="card-actions" onclick="event.stopPropagation()">
                 <a class="btn btn-primary" href="${pdfUrl}" target="_blank" rel="noopener">${ui.openPdf}</a>
-                <a class="btn btn-teal" href="${blankoUrl}" target="_blank" rel="noopener">${ui.blankoPdf}</a>
-                <a class="btn" href="${pdfUrl}" download="${fileName}">${ui.downloadPdf}</a>
+                <a class="btn" href="${basePdfUrl}" download="${fileName}">${ui.downloadPdf}</a>
               </div>
             </div>
           </div>
