@@ -493,7 +493,11 @@
           }
         ];
 
-    const REZEPTE_LISTE = (typeof rezepte !== "undefined" && Array.isArray(rezepte)) ? rezepte : [];
+    const REZEPTE_LISTE = (() => {
+      if (typeof rezepte !== "undefined" && Array.isArray(rezepte)) return rezepte;
+      if (typeof window.rezepte !== "undefined" && Array.isArray(window.rezepte)) return window.rezepte;
+      return [];
+    })();
 
     let currentLang = localStorage.getItem("lang") || "de";
     let stack = ["start"];
@@ -609,9 +613,9 @@
 
     const t = (field) => {
       if (typeof field === "object" && field !== null) {
-        return field[currentLang] || field.de || "";
+        return field[currentLang] || field.de || field.en || "";
       }
-      return field || "";
+      return field !== undefined && field !== null ? String(field) : "";
     };
 
     function navigateTo(viewName, extraState = {}) {
@@ -730,9 +734,23 @@
       const results = [];
 
       REZEPTE_LISTE.forEach((r) => {
+        const titelDe = (r.titel && r.titel.de) ? r.titel.de.toLowerCase() : "";
+        const titelEn = (r.titel && r.titel.en) ? r.titel.en.toLowerCase() : "";
         const titel = t(r.titel);
         const posten = r.posten || "";
-        if (titel.toLowerCase().includes(q) || posten.toLowerCase().includes(q)) {
+        const zutatenMatch = Array.isArray(r.z) && r.z.some((item) => {
+          const nDe = (item.n && item.n.de) ? item.n.de.toLowerCase() : "";
+          const nEn = (item.n && item.n.en) ? item.n.en.toLowerCase() : "";
+          return nDe.includes(q) || nEn.includes(q);
+        });
+
+        if (
+          titelDe.includes(q) ||
+          titelEn.includes(q) ||
+          titel.toLowerCase().includes(q) ||
+          posten.toLowerCase().includes(q) ||
+          zutatenMatch
+        ) {
           results.push(`
             <div class="clean-card" onclick="openR('${r.id}')">
               <div class="clean-card-row">
@@ -875,15 +893,6 @@
       return `
         <div class="card-stack">
           ${cards}
-          <div class="panel" style="margin-top:4px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-              <p class="panel-sub" style="margin:0; flex:1 1 220px;">${ui.adobeHint}</p>
-              <div class="card-actions">
-                <a class="btn btn-gold" href="${ANDROID_READER_URL}" target="_blank" rel="noopener">Android</a>
-                <a class="btn btn-gold" href="${IOS_READER_URL}" target="_blank" rel="noopener">iPhone</a>
-              </div>
-            </div>
-          </div>
         </div>
       `;
     }
@@ -928,6 +937,16 @@
           </div>
 
           ${dynamicCards}
+
+          <div class="panel" style="border-color:rgba(240,196,77,0.32); padding:14px 18px; margin-bottom:0;">
+            <div class="clean-card-row">
+              <p class="panel-sub" style="margin:0; flex:1 1 220px;">${ui.adobeHint}</p>
+              <div class="card-actions" style="margin:0;">
+                <a class="btn btn-gold" href="${ANDROID_READER_URL}" target="_blank" rel="noopener">Android</a>
+                <a class="btn btn-gold" href="${IOS_READER_URL}" target="_blank" rel="noopener">iPhone</a>
+              </div>
+            </div>
+          </div>
         </div>
       `;
     }
@@ -968,6 +987,15 @@
       }).join("");
 
       return `<div class="card-stack">${cards}</div>`;
+    }
+
+    function formatZubereitung(raw) {
+      const text = t(raw);
+      if (!text) return "";
+      if (/<br\s*\/?>/i.test(text) || /<\/p>/i.test(text)) {
+        return text.replace(/\n/g, "<br>");
+      }
+      return text.replace(/\n/g, "<br>");
     }
 
     function render() {
@@ -1037,7 +1065,9 @@
           tit.innerText = curP.toUpperCase();
           back.classList.remove("hidden");
           logo.classList.add("hidden");
-          const list = REZEPTE_LISTE.filter((r) => r.posten === curP).sort((a, b) => t(a.titel).localeCompare(t(b.titel)));
+          const list = REZEPTE_LISTE
+            .filter((r) => r.posten === curP)
+            .sort((a, b) => t(a.titel).localeCompare(t(b.titel), currentLang));
           app.innerHTML = `
             <div class="card-stack">
               ${list.map((r) => `
@@ -1066,7 +1096,7 @@
                 <h3>${currentLang === "de" ? "Zutaten" : "Ingredients"}</h3>
                 <ul id="dynamic-z-list">${renderZutaten(r, 1)}</ul>
                 <h3>${currentLang === "de" ? "Zubereitung" : "Preparation"}</h3>
-                <p style="line-height:1.7;">${t(r.a).replace(/\n/g, "<br>")}</p>
+                <p style="line-height:1.7;">${formatZubereitung(r.a)}</p>
               </div>
             `;
           }
@@ -1126,7 +1156,16 @@
         renderHomeContent();
         return;
       }
-      const filtered = REZEPTE_LISTE.filter((r) => t(r.titel).toLowerCase().includes(q));
+      const filtered = REZEPTE_LISTE.filter((r) => {
+        const titelDe = (r.titel && r.titel.de) ? r.titel.de.toLowerCase() : "";
+        const titelEn = (r.titel && r.titel.en) ? r.titel.en.toLowerCase() : "";
+        const zMatch = Array.isArray(r.z) && r.z.some((item) => {
+          const nDe = (item.n && item.n.de) ? item.n.de.toLowerCase() : "";
+          const nEn = (item.n && item.n.en) ? item.n.en.toLowerCase() : "";
+          return nDe.includes(q) || nEn.includes(q);
+        });
+        return titelDe.includes(q) || titelEn.includes(q) || t(r.titel).toLowerCase().includes(q) || zMatch;
+      });
       content.innerHTML = `
         <div class="card-stack">
           ${filtered.map((r) => `
@@ -1146,29 +1185,30 @@
     };
 
     function renderZutaten(r, faktor) {
-      if (!r.z) return "";
+      if (!Array.isArray(r.z)) return "";
       return r.z.map((i, index) => {
         const einheitText = t(i.e);
+        const basisMenge = typeof i.m === "number" ? i.m : parseFloat(String(i.m || "0").replace(",", "."));
         const istNB =
-          i.m === 0 ||
-          i.m === "" ||
+          !basisMenge ||
+          basisMenge === 0 ||
           einheitText.toLowerCase().includes("n.b") ||
           einheitText.toLowerCase().includes("a.n") ||
           einheitText.toLowerCase().includes("t.t");
 
         let wertAnzeige;
         if (istNB) {
-          wertAnzeige = `<span style="width:115px; display:inline-block; color:var(--gold); font-weight:600;">${einheitText || "n.B.:"}</span>`;
+          wertAnzeige = `<span style="width:120px; display:inline-block; color:var(--gold); font-weight:600;">${einheitText || "n.B.:"}</span>`;
         } else {
-          const berechneterWert = (i.m * faktor).toFixed(2).replace(".00", "").replace(".", ",");
+          const berechneterWert = (basisMenge * faktor).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
           wertAnzeige = `
-            <span style="display:inline-flex; align-items:center; width:115px;">
+            <span style="display:inline-flex; align-items:center; width:120px;">
               <input type="text"
                 value="${berechneterWert}"
                 onfocus="setTimeout(() => this.select(), 50)"
                 onchange="recalcByIngredient('${r.id}', ${index}, this.value.replace(',', '.'))"
-                style="width:54px; padding:4px 6px; margin-right:6px; text-align:left; color:var(--gold); font-weight:700;" />
-              <b style="color:var(--gold); font-weight:600;">${i.e === "g" ? "gr" : einheitText}</b>
+                style="width:58px; padding:4px 6px; margin-right:6px; text-align:left; color:var(--gold); font-weight:700;" />
+              <b style="color:var(--gold); font-weight:600;">${einheitText}</b>
             </span>
           `;
         }
@@ -1179,20 +1219,21 @@
     window.liveUpdate = (id) => {
       const r = REZEPTE_LISTE.find((i) => String(i.id) === String(id));
       if (!r) return;
-      const faktor = parseFloat(document.getElementById("menge-input").value) || 0;
+      const faktor = parseFloat(String(document.getElementById("menge-input").value).replace(",", ".")) || 0;
       document.getElementById("dynamic-z-list").innerHTML = renderZutaten(r, faktor);
     };
 
     window.recalcByIngredient = (id, zutatIndex, neuerWert) => {
       const r = REZEPTE_LISTE.find((i) => String(i.id) === String(id));
-      if (!r || !r.z[zutatIndex]) return;
-      const basisMenge = r.z[zutatIndex].m;
-      const eingabeMenge = parseFloat(neuerWert);
+      if (!r || !r.z || !r.z[zutatIndex]) return;
+      const rawBasis = r.z[zutatIndex].m;
+      const basisMenge = typeof rawBasis === "number" ? rawBasis : parseFloat(String(rawBasis || "0").replace(",", "."));
+      const eingabeMenge = parseFloat(String(neuerWert).replace(",", "."));
       if (!isNaN(eingabeMenge) && basisMenge > 0) {
         const neuerFaktor = eingabeMenge / basisMenge;
         const mengeInput = document.getElementById("menge-input");
         if (mengeInput) {
-          mengeInput.value = neuerFaktor.toFixed(2).replace(".00", "");
+          mengeInput.value = neuerFaktor.toFixed(2).replace(/\.?0+$/, "");
         }
         document.getElementById("dynamic-z-list").innerHTML = renderZutaten(r, neuerFaktor);
       }
@@ -1264,7 +1305,6 @@
         const hellZeile = rgb(0.97, 0.97, 0.98);
         const weiss = rgb(1, 1, 1);
         const randGrau = rgb(0.75, 0.75, 0.8);
-        const textFarbe = rgb(0.1, 0.1, 0.14);
 
         page.drawRectangle({
           x: randX,
