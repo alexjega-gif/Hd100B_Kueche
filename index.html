@@ -1304,20 +1304,34 @@
           <button type="button" class="btn btn-primary no-print" onclick="erstelleFunctionSheetPdf({}, true)">Blanko-PDF erstellen</button>
         </div>
 
-        <div class="panel">
-          <h2 class="panel-title">Function Sheet aus JSON</h2>
-          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-            <label for="fsJsonFile" class="btn btn-primary">JSON-Datei öffnen</label>
-            <input type="file" id="fsJsonFile" accept=".json,application/json" style="display:none;" onchange="handleFsFileUpload(event)" />
-          </div>
-          <textarea id="fsJsonText" rows="7" placeholder='{"kw": "50", "tage": { "Montag": { "datum": "07.12.2026", "eintraege": [] } }}'></textarea>
-          <div class="no-print" style="margin-top:10px;">
-            <button type="button" class="btn" onclick="handleFsTextCreate()">PDF erstellen</button>
-          </div>
-          <div id="fsStatusBox" class="status-box"></div>
-        </div>
-      `;
-    }
+       <div class="panel">
+      <h2 class="panel-title">Function Sheet aus JSON</h2>
+      <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <label for="fsJsonFile" class="btn btn-primary">JSON-Datei öffnen</label>
+        <input type="file" id="fsJsonFile" accept=".json,application/json" style="display:none;" onchange="handleFsFileUpload(event)" />
+      </div>
+      <textarea id="fsJsonText" rows="7" placeholder='{"kw": "50", "tage": { "Montag": { "datum": "07.12.2026", "eintraege": [] } }}'></textarea>
+      <div class="no-print" style="margin-top:10px;">
+        <button type="button" class="btn" onclick="handleFsTextCreate()">PDF erstellen</button>
+      </div>
+      <div id="fsStatusBox" class="status-box"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title">KI-Vorlage für Reservierungsbuch-Fotos</h2>
+      <p class="panel-sub">
+        1. Fotografiere die Seiten der Woche aus dem Reservierungsbuch ab.<br>
+        2. Tippe auf <strong>„KI-Anweisung &amp; JSON-Vorlage kopieren“</strong>.<br>
+        3. Schicke die Fotos zusammen mit dem kopierten Text an eine KI und füge die fertige JSON oben ein.
+      </p>
+      <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <button type="button" class="btn btn-primary" onclick="kopiereFsKiPrompt()">KI-Anweisung &amp; JSON-Vorlage kopieren</button>
+      </div>
+      <div id="fs-copy-status" class="status-box"></div>
+      <pre id="fs-ki-prompt-text" style="margin:0; padding:12px; border-radius:12px; background:rgba(6, 11, 25, 0.72); border:1px solid var(--glass-border); color:var(--text-muted); font-size:0.78rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow-y:auto;"></pre>
+    </div>
+  `;
+}
 
     function renderOrdersView(ui) {
       const cards = LIEFERANTEN_LISTE.map((item) => {
@@ -1566,6 +1580,9 @@
           app.innerHTML = renderStartView(ui);
         } else if (view === "function-sheet") {
           app.innerHTML = renderFunctionSheetView(ui);
+          if (typeof fuelleFsPromptBox === "function") {
+            fuelleFsPromptBox();
+          }
         } else if (view === "orders") {
           app.innerHTML = renderOrdersView(ui);
         } else if (view === "menu") {
@@ -1792,176 +1809,243 @@
       }
     };
 
-    window.erstelleFunctionSheetPdf = async (daten, isBlanko = false) => {
-      try {
-        if (!window.PDFLib) {
-          throw new Error("PDF-Lib nicht geladen.");
-        }
-        const { PDFDocument, StandardFonts, rgb } = PDFLib;
-        const kw = isBlanko ? "" : String(daten.kw || "").trim();
-        const tageDaten = daten.tage || {};
+   window.erstelleFunctionSheetPdf = async (daten, isBlanko = false) => {
+  try {
+    if (!window.PDFLib) {
+      throw new Error("PDF-Lib nicht geladen.");
+    }
+    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+    const kw = isBlanko ? "" : String(daten.kw || "").trim();
+    const tageDaten = daten.tage || {};
 
-        const pdfDoc = await PDFDocument.create();
-        pdfDoc.setTitle(isBlanko ? "Function Sheet Blanko" : `Function Sheet KW ${kw || "XX"}`);
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.setTitle(isBlanko ? "Function Sheet Blanko" : `Function Sheet KW ${kw || "XX"}`);
 
-        const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-        const form = pdfDoc.getForm();
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const form = pdfDoc.getForm();
 
-        const breite = 595.28;
-        const hoehe = 841.89;
-        const randX = 28;
-        const randTop = 32;
-        const randBottom = 28;
-        const nutzBreite = breite - 2 * randX;
+    const breite = 595.28;
+    const hoehe = 841.89;
+    const randX = 24;
+    const randTop = 30;
+    const randBottom = 26;
+    const nutzBreite = breite - 2 * randX;
 
-        const page = pdfDoc.addPage([breite, hoehe]);
-        const kopfHoehe = 36;
-        const abstandNachKopf = 12;
-        const yKopfOben = hoehe - randTop;
-        const yKopfUnten = yKopfOben - kopfHoehe;
+    const goldFarbe = rgb(0.23, 0.51, 0.96);
+    const dunkelFill = rgb(0.06, 0.11, 0.24);
+    const hellZeile = rgb(0.97, 0.98, 1);
+    const weiss = rgb(1, 1, 1);
+    const randGrau = rgb(0.75, 0.78, 0.85);
 
-        const goldFarbe = rgb(0.23, 0.51, 0.96);
-        const dunkelFill = rgb(0.06, 0.11, 0.24);
-        const hellZeile = rgb(0.97, 0.98, 1);
-        const weiss = rgb(1, 1, 1);
-        const randGrau = rgb(0.75, 0.78, 0.85);
+    const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+    const zeilenProTag = 4;
+    const maxProSeiteLinks = zeilenProTag;
+    const maxProSeiteGesamt = zeilenProTag * 2;
+
+    let fieldCounter = 0;
+    const nextFieldName = (base) => `${base}_${++fieldCounter}`;
+
+    function zeichneBlatt(seitenTitel, tagesListe, startIndexProTag) {
+      const page = pdfDoc.addPage([breite, hoehe]);
+      const kopfHoehe = 34;
+      const abstandNachKopf = 10;
+      const yKopfOben = hoehe - randTop;
+      const yKopfUnten = yKopfOben - kopfHoehe;
+
+      page.drawRectangle({
+        x: randX,
+        y: yKopfUnten,
+        width: nutzBreite,
+        height: kopfHoehe,
+        color: dunkelFill,
+        borderColor: goldFarbe,
+        borderWidth: 1.2
+      });
+
+      page.drawText(seitenTitel, {
+        x: randX + 12,
+        y: yKopfUnten + 11,
+        size: 12.5,
+        font: fontBold,
+        color: weiss
+      });
+
+      const verfuegbareHoehe = (yKopfUnten - abstandNachKopf) - randBottom;
+      const blockHoehe = verfuegbareHoehe / tagesListe.length;
+      const tagesKopfH = 17;
+      const zeilenHoehe = (blockHoehe - tagesKopfH) / zeilenProTag;
+
+      let yAktuell = yKopfUnten - abstandNachKopf;
+
+      for (let tIdx = 0; tIdx < tagesListe.length; tIdx++) {
+        const { tag, datumText, eintraege } = tagesListe[tIdx];
+        const sliceStart = startIndexProTag;
+        const pageEintraege = isBlanko ? [] : eintraege.slice(sliceStart, sliceStart + maxProSeiteGesamt);
+        const brauchtRechts = isBlanko || eintraege.length > sliceStart + maxProSeiteLinks;
 
         page.drawRectangle({
           x: randX,
-          y: yKopfUnten,
+          y: yAktuell - tagesKopfH,
           width: nutzBreite,
-          height: kopfHoehe,
+          height: tagesKopfH,
           color: dunkelFill,
-          borderColor: goldFarbe,
-          borderWidth: 1.2
+          borderColor: randGrau,
+          borderWidth: 0.75
         });
 
-        const hauptTitel = isBlanko
-          ? "FUNCTION SHEET – BLANKO"
-          : `FUNCTION SHEET – KW ${kw || "XX"}`;
-        page.drawText(hauptTitel, {
-          x: randX + 12,
-          y: yKopfUnten + 12,
-          size: 13,
+        const tagLabel = datumText ? `${tag} (${datumText})` : tag;
+        page.drawText(tagLabel, {
+          x: randX + 8,
+          y: yAktuell - 12,
+          size: 9,
           font: fontBold,
           color: weiss
         });
 
-        const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-        const zeilenProTag = 4;
-        const verfuegbareHoehe = (yKopfUnten - abstandNachKopf) - randBottom;
-        const blockHoehe = verfuegbareHoehe / tage.length;
-        const tagesKopfH = 18;
-        const zeilenHoehe = (blockHoehe - tagesKopfH) / zeilenProTag;
+        const spaltenAbstand = 10;
+        const linkeBreite = brauchtRechts ? (nutzBreite - spaltenAbstand) / 2 : nutzBreite;
+        const rechteX = randX + linkeBreite + spaltenAbstand;
+        const rechteBreite = brauchtRechts ? (nutzBreite - spaltenAbstand) / 2 : 0;
 
-        const wTag = 115;
-        const wZeit = 75;
-        const wAnzahl = 65;
-        const wInfo = nutzBreite - wTag - wZeit - wAnzahl;
+        for (let zIdx = 0; zIdx < zeilenProTag; zIdx++) {
+          const zeileYTop = yAktuell - tagesKopfH - zIdx * zeilenHoehe;
+          const zeileYUnten = zeileYTop - zeilenHoehe;
+          const bgCol = zIdx % 2 === 0 ? weiss : hellZeile;
 
-        let yAktuell = yKopfUnten - abstandNachKopf;
+          const linksEintrag = pageEintraege[zIdx] || {};
+          const rechtsEintrag = brauchtRechts ? (pageEintraege[zIdx + maxProSeiteLinks] || {}) : null;
 
-        for (let tIdx = 0; tIdx < tage.length; tIdx++) {
-          const tag = tage[tIdx];
-          const eintragTag = tageDaten[tag] || {};
-          const datumText = isBlanko ? "" : String(eintragTag.datum || "");
-          const eintraege = isBlanko ? [] : (Array.isArray(eintragTag.eintraege) ? eintragTag.eintraege : []);
-
-          page.drawRectangle({
+          zeichneEintragZeile(page, form, fontRegular, {
             x: randX,
-            y: yAktuell - tagesKopfH,
-            width: nutzBreite,
-            height: tagesKopfH,
-            color: dunkelFill,
-            borderColor: randGrau,
-            borderWidth: 0.75
+            breite: linkeBreite,
+            yTop: zeileYTop,
+            yUnten: zeileYUnten,
+            bgCol,
+            randGrau,
+            tag,
+            seiteTag: `L_Z${zIdx + 1}`,
+            eintrag: linksEintrag,
+            compact: brauchtRechts
           });
 
-          const tagLabel = datumText ? `${tag} (${datumText})` : tag;
-          page.drawText(tagLabel, {
-            x: randX + 8,
-            y: yAktuell - 13,
-            size: 9.5,
-            font: fontBold,
-            color: weiss
-          });
-
-          const xTag = randX;
-          const xZeit = xTag + wTag;
-          const xAnzahl = xZeit + wZeit;
-          const xInfo = xAnzahl + wAnzahl;
-
-          for (let zIdx = 0; zIdx < zeilenProTag; zIdx++) {
-            const zeileNr = zIdx + 1;
-            const zeileYTop = yAktuell - tagesKopfH - zIdx * zeilenHoehe;
-            const zeileYUnten = zeileYTop - zeilenHoehe;
-            const bgCol = zIdx % 2 === 0 ? weiss : hellZeile;
-
-            page.drawRectangle({
-              x: randX,
-              y: zeileYUnten,
-              width: nutzBreite,
-              height: zeilenHoehe,
-              color: bgCol,
-              borderColor: randGrau,
-              borderWidth: 0.5
+          if (brauchtRechts) {
+            zeichneEintragZeile(page, form, fontRegular, {
+              x: rechteX,
+              breite: rechteBreite,
+              yTop: zeileYTop,
+              yUnten: zeileYUnten,
+              bgCol,
+              randGrau,
+              tag,
+              seiteTag: `R_Z${zIdx + 1}`,
+              eintrag: rechtsEintrag,
+              compact: true
             });
-
-            page.drawLine({ start: { x: xZeit, y: zeileYUnten }, end: { x: xZeit, y: zeileYTop }, thickness: 0.5, color: randGrau });
-            page.drawLine({ start: { x: xAnzahl, y: zeileYUnten }, end: { x: xAnzahl, y: zeileYTop }, thickness: 0.5, color: randGrau });
-            page.drawLine({ start: { x: xInfo, y: zeileYUnten }, end: { x: xInfo, y: zeileYTop }, thickness: 0.5, color: randGrau });
-
-            const eintrag = eintraege[zIdx] || {};
-            const padX = 3;
-            const padY = 2;
-            const feldH = Math.max(8, zeilenHoehe - 2 * padY);
-            const feldFont = Math.min(9, Math.max(7, feldH - 2));
-
-            const eventField = form.createTextField(`${tag}_Zeile${zeileNr}_Event`);
-            eventField.setText(String(eintrag.event || eintrag.titel || ""));
-            eventField.addToPage(page, { x: xTag + padX, y: zeileYUnten + padY, width: wTag - 2 * padX, height: feldH, borderWidth: 0 });
-            eventField.setFontSize(feldFont);
-
-            const zeitField = form.createTextField(`${tag}_Zeile${zeileNr}_Zeit`);
-            zeitField.setText(String(eintrag.zeit || ""));
-            zeitField.addToPage(page, { x: xZeit + padX, y: zeileYUnten + padY, width: wZeit - 2 * padX, height: feldH, borderWidth: 0 });
-            zeitField.setFontSize(feldFont);
-
-            const anzahlField = form.createTextField(`${tag}_Zeile${zeileNr}_Anzahl`);
-            anzahlField.setText(String(eintrag.anzahl || eintrag.pax || ""));
-            anzahlField.addToPage(page, { x: xAnzahl + padX, y: zeileYUnten + padY, width: wAnzahl - 2 * padX, height: feldH, borderWidth: 0 });
-            anzahlField.setFontSize(feldFont);
-
-            const infoField = form.createTextField(`${tag}_Zeile${zeileNr}_Info`);
-            infoField.setText(String(eintrag.info || ""));
-            infoField.addToPage(page, { x: xInfo + padX, y: zeileYUnten + padY, width: wInfo - 2 * padX, height: feldH, borderWidth: 0 });
-            infoField.setFontSize(feldFont);
           }
-
-          yAktuell -= blockHoehe;
         }
 
-        form.updateFieldAppearances(fontRegular);
-
-        const pdfBytes = await pdfDoc.save();
-        const blob = new Blob([pdfBytes], { type: "application/pdf" });
-        const url = URL.createObjectURL(blob);
-
-        const dateiName = isBlanko ? "Function_Sheet_Blanko.pdf" : `Function_Sheet_KW${kw || "XX"}.pdf`;
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = dateiName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-        zeigeFsStatus(`Fertig: "${dateiName}" wurde erstellt und heruntergeladen.`, "ok");
-      } catch (err) {
-        zeigeFsStatus("PDF-Fehler: " + err.message, "err");
+        yAktuell -= blockHoehe;
       }
-    };
+    }
+
+    function zeichneEintragZeile(page, form, fontRegular, cfg) {
+      const { x, breite: boxW, yTop, yUnten, bgCol, randGrau, tag, seiteTag, eintrag, compact } = cfg;
+      const zeilenH = yTop - yUnten;
+
+      page.drawRectangle({
+        x,
+        y: yUnten,
+        width: boxW,
+        height: zeilenH,
+        color: bgCol,
+        borderColor: randGrau,
+        borderWidth: 0.5
+      });
+
+      const wEvent = compact ? Math.round(boxW * 0.25) : 110;
+      const wZeit = compact ? Math.round(boxW * 0.14) : 68;
+      const wAnzahl = compact ? Math.round(boxW * 0.12) : 58;
+      const wInfo = Math.max(40, boxW - wEvent - wZeit - wAnzahl);
+
+      const xZeit = x + wEvent;
+      const xAnzahl = xZeit + wZeit;
+      const xInfo = xAnzahl + wAnzahl;
+
+      page.drawLine({ start: { x: xZeit, y: yUnten }, end: { x: xZeit, y: yTop }, thickness: 0.5, color: randGrau });
+      page.drawLine({ start: { x: xAnzahl, y: yUnten }, end: { x: xAnzahl, y: yTop }, thickness: 0.5, color: randGrau });
+      page.drawLine({ start: { x: xInfo, y: yUnten }, end: { x: xInfo, y: yTop }, thickness: 0.5, color: randGrau });
+
+      const padX = 2.5;
+      const padY = 1.5;
+      const feldH = Math.max(7, zeilenH - 2 * padY);
+      const feldFont = compact ? Math.min(7.5, Math.max(6.2, feldH - 2)) : Math.min(8.8, Math.max(7, feldH - 2));
+
+      const eventField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Event`));
+      eventField.setText(String(eintrag.event || eintrag.titel || ""));
+      eventField.addToPage(page, { x: x + padX, y: yUnten + padY, width: Math.max(10, wEvent - 2 * padX), height: feldH, borderWidth: 0 });
+      eventField.setFontSize(feldFont);
+
+      const zeitField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Zeit`));
+      zeitField.setText(String(eintrag.zeit || ""));
+      zeitField.addToPage(page, { x: xZeit + padX, y: yUnten + padY, width: Math.max(10, wZeit - 2 * padX), height: feldH, borderWidth: 0 });
+      zeitField.setFontSize(feldFont);
+
+      const anzahlField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Anzahl`));
+      anzahlField.setText(String(eintrag.anzahl || eintrag.pax || ""));
+      anzahlField.addToPage(page, { x: xAnzahl + padX, y: yUnten + padY, width: Math.max(10, wAnzahl - 2 * padX), height: feldH, borderWidth: 0 });
+      anzahlField.setFontSize(feldFont);
+
+      const infoField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Info`));
+      infoField.setText(String(eintrag.info || ""));
+      infoField.addToPage(page, { x: xInfo + padX, y: yUnten + padY, width: Math.max(10, wInfo - 2 * padX), height: feldH, borderWidth: 0 });
+      infoField.setFontSize(feldFont);
+    }
+
+    const aufbereiteteTage = tage.map((tag) => {
+      const eintragTag = tageDaten[tag] || {};
+      return {
+        tag,
+        datumText: isBlanko ? "" : String(eintragTag.datum || ""),
+        eintraege: isBlanko ? [] : (Array.isArray(eintragTag.eintraege) ? eintragTag.eintraege : [])
+      };
+    });
+
+    const hauptTitel = isBlanko
+      ? "FUNCTION SHEET – BLANKO"
+      : `FUNCTION SHEET – KW ${kw || "XX"}`;
+    zeichneBlatt(hauptTitel, aufbereiteteTage, 0);
+
+    const ueberlaufTage = isBlanko
+      ? []
+      : aufbereiteteTage.filter((t) => t.eintraege.length > maxProSeiteGesamt);
+
+    if (ueberlaufTage.length > 0) {
+      const folgeTitel = `FUNCTION SHEET – KW ${kw || "XX"} (FORTSETZUNG / BLATT 2)`;
+      zeichneBlatt(folgeTitel, ueberlaufTage, maxProSeiteGesamt);
+    }
+
+    form.updateFieldAppearances(fontRegular);
+
+    const pdfBytes = await pdfDoc.save();
+    const blob = new Blob([pdfBytes], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+
+    const dateiName = isBlanko ? "Function_Sheet_Blanko.pdf" : `Function_Sheet_KW${kw || "XX"}.pdf`;
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = dateiName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    const zusatzInfo = ueberlaufTage.length > 0 ? " (inkl. 2. Seite für Überlauf)" : "";
+    zeigeFsStatus(`Fertig: "${dateiName}" wurde erstellt und heruntergeladen${zusatzInfo}.`, "ok");
+  } catch (err) {
+    zeigeFsStatus("PDF-Fehler: " + err.message, "err");
+  }
+};
 
     window.openNoteModal = (recipeId = null) => {
       const ui = TEXTS[currentLang] || TEXTS.de;
@@ -2115,34 +2199,132 @@
       let tracking = false;
 
       document.addEventListener("touchstart", (e) => {
-        if (e.touches.length !== 1) return;
+        if (!e.touches || e.touches.length !== 1) {
+          tracking = false;
+          return;
+        }
+
         const target = e.target;
         if (
+          !target ||
           target.closest("input, textarea, select, .modal-overlay.active, .rechner-box")
         ) {
           tracking = false;
           return;
         }
+
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         tracking = true;
       }, { passive: true });
 
       document.addEventListener("touchend", (e) => {
-        if (!tracking || e.changedTouches.length !== 1) return;
+        if (!tracking || !e.changedTouches || e.changedTouches.length === 0) {
+          tracking = false;
+          return;
+        }
         tracking = false;
+
+        const backBtn = document.getElementById("footer-back-btn");
+        if (!backBtn || backBtn.classList.contains("hidden")) {
+          return;
+        }
 
         const endX = e.changedTouches[0].clientX;
         const endY = e.changedTouches[0].clientY;
         const dx = endX - startX;
         const dy = Math.abs(endY - startY);
 
-        // Mindestens 85 px nach rechts wischen und deutlich waagerechter als senkrecht
-        if (dx > 85 && dx > dy * 1.4) {
+        if (dx > 85 && dx > dy * 1.4 && typeof goB === "function") {
           goB();
         }
       }, { passive: true });
     })();
+const FS_KI_PROMPT = `Du bist ein Küchen-Assistent für das Restaurant „Haus der 100 Biere“.
+Auf den angehängten Fotos siehst du Seiten aus unserem Reservierungsbuch für eine Kalenderwoche.
+Deine Aufgabe: Lies alle relevanten Reservierungen, Gruppen, Veranstaltungen, Buffets, Menüs und Besonderheiten aus den Bildern aus und wandle sie in ein gültiges JSON-Objekt für unser Function-Sheet-PDF um.
+
+WICHTIGE REGELN FÜR DIE AUSGABE:
+1. Gib AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
+2. Verwende exakt die folgenden Schlüssel (Keys): "kw", "tage", "datum", "eintraege", "event", "zeit", "anzahl", "info".
+3. Alle 7 Wochentage ("Montag" bis "Sonntag") müssen im Objekt "tage" vorhanden sein. Wenn an einem Tag nichts stattfindet, lasse "eintraege": [] leer.
+4. Erfasse alle relevanten Einträge des Tages: Bis zu 4 Einträge landen links in der Zeile, Einträge 5 bis 8 rechts daneben mit Abstand, und ab Eintrag 9 wird automatisch auf ein zweites Blatt gedruckt.
+5. Halte die Texte kurz und präzise für die Küche:
+   - "event": Name der Gruppe / Firma / Anlass
+   - "zeit": Uhrzeit (z. B. "18:30")
+   - "anzahl": Personenzahl als Zahl oder kurz mit Zusatz (z. B. "25" oder "30+5")
+   - "info": Wichtiges für die Küche wie Menü, Buffet, Vorbestellung, Allergien, Raum
+6. Wenn etwas auf den Fotos unleserlich ist, schreibe "(unleserlich?)" statt zu raten.
+
+EXAKTES ZIEL-FORMAT:
+{
+  "kw": "50",
+  "tage": {
+    "Montag": {
+      "datum": "08.12.",
+      "eintraege": [
+        {
+          "event": "Firma Müller",
+          "zeit": "19:00",
+          "anzahl": "24",
+          "info": "3-Gang-Menü Gans, 2x vegetarisch, Empore"
+        }
+      ]
+    },
+    "Dienstag": { "datum": "09.12.", "eintraege": [] },
+    "Mittwoch": { "datum": "10.12.", "eintraege": [] },
+    "Donnerstag": { "datum": "11.12.", "eintraege": [] },
+    "Freitag": { "datum": "12.12.", "eintraege": [] },
+    "Samstag": { "datum": "13.12.", "eintraege": [] },
+    "Sonntag": { "datum": "14.12.", "eintraege": [] }
+  }
+}`;
+
+  function fuelleFsPromptBox() {
+    const box = document.getElementById("fs-ki-prompt-text");
+    if (box) {
+      box.textContent = FS_KI_PROMPT;
+    }
+  }
+
+  async function kopiereFsKiPrompt() {
+    const statusEl = document.getElementById("fs-copy-status");
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(FS_KI_PROMPT);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = FS_KI_PROMPT;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      if (statusEl) {
+        statusEl.textContent = "Kopiert! Jetzt zusammen mit den Reservierungsbuch-Fotos an eine KI schicken.";
+        statusEl.className = "status-box ok";
+        statusEl.style.display = "block";
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = "Kopieren fehlgeschlagen – bitte Text unten manuell markieren.";
+        statusEl.className = "status-box err";
+        statusEl.style.display = "block";
+      }
+    }	
+  }
+
+  document.addEventListener("DOMContentLoaded", fuelleFsPromptBox);
+  window.addEventListener("load", fuelleFsPromptBox);
+
+  const _origRender = render;
+  render = function (...args) {
+    const out = _origRender.apply(this, args);
+    if (Array.isArray(stack) && stack[stack.length - 1] === "function-sheet") {
+      setTimeout(fuelleFsPromptBox, 0);
+    }
+    return out;
+  };
   </script>
 </body>
 </html>
