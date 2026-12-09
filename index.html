@@ -1825,18 +1825,17 @@
           throw new Error("PDF-Lib nicht geladen.");
         }
 
-        const { PDFDocument, StandardFonts, rgb } = PDFLib;
-        const kw = isBlanko ? "" : String(daten.kw || "").trim();
+        const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+        const kw = isBlanko ? "" : String((daten && daten.kw) || "").trim();
         const tageDaten = (daten && daten.tage) ? daten.tage : {};
 
+        // Vorlage IMMER aus dem Vorlagen-Ordner laden
         const vorlagenPfade = [
           "vorlagen/function_sheet/function_sheet.pdf",
-          "docs/function_sheet/function_sheet.pdf",
-          "Funktion_Sheet_26_11_2026_ausfuellbar-1.pdf",
-          "function_sheet.pdf"
+          "./vorlagen/function_sheet/function_sheet.pdf"
         ];
 
-        let pdfBytes = null;
+        let templateBytes = null;
         let usedPath = "";
         for (const pfad of vorlagenPfade) {
           try {
@@ -1844,7 +1843,7 @@
             if (resp.ok) {
               const buf = await resp.arrayBuffer();
               if (buf && buf.byteLength > 100) {
-                pdfBytes = buf;
+                templateBytes = buf;
                 usedPath = pfad;
                 break;
               }
@@ -1852,176 +1851,226 @@
           } catch (_) {}
         }
 
-        if (!pdfBytes) {
-          throw new Error(
-            `Vorlage nicht gefunden (${vorlagenPfade.join(", ")}).`
-          );
+        if (!templateBytes) {
+          throw new Error(`Vorlage nicht gefunden (${vorlagenPfade.join(", ")}).`);
         }
 
-        const pdfDoc = await PDFDocument.load(pdfBytes);
-        pdfDoc.setTitle(isBlanko ? "Function Sheet Blanko" : `Function Sheet KW ${kw || "XX"}`);
+        // ---------- Blanko: Vorlage unveraendert (ausfuellbar) ausgeben ----------
+        if (isBlanko) {
+          const blankDoc = await PDFDocument.load(templateBytes);
+          blankDoc.setTitle("Function Sheet Blanko");
+          const blankBytes = await blankDoc.save();
+          ladeFsPdfHerunter(blankBytes, "Function_Sheet_Blanko.pdf");
+          zeigeFsStatus(`Fertig: "Function_Sheet_Blanko.pdf" wurde aus "${usedPath}" erstellt.`, "ok");
+          return;
+        }
 
-        const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-        const form = pdfDoc.getForm();
-        const page = pdfDoc.getPages()[0];
+        // ---------- Daten vorbereiten ----------
+        const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+        const zeilenProTag = { Montag: 7, Dienstag: 7, Mittwoch: 7, Donnerstag: 7, Freitag: 7, Samstag: 7, Sonntag: 6 };
 
-        const safeGetField = (fname) => {
+        const zeitInMinuten = (z) => {
+          const m = String(z || "").match(/(\d{1,2})\s*[:.hH]?\s*(\d{2})?/);
+          if (!m) return null;
+          const h = parseInt(m[1], 10);
+          const min = m[2] ? parseInt(m[2], 10) : 0;
+          if (isNaN(h) || h > 24 || min > 59) return null;
+          return h * 60 + min;
+        };
+
+        // Pro Tag chronologisch sortieren (stabil; Eintraege ohne Uhrzeit ans Ende)
+        const eintraegeProTag = {};
+        for (const tag of tage) {
+          const tagObj = tageDaten[tag] || {};
+          const roh = Array.isArray(tagObj.eintraege) ? tagObj.eintraege.filter(Boolean) : [];
+          eintraegeProTag[tag] = roh
+            .map((e, idx) => ({ e, idx, min: zeitInMinuten(e.zeit) }))
+            .sort((a, b) => {
+              const am = a.min === null ? Infinity : a.min;
+              const bm = b.min === null ? Infinity : b.min;
+              return am !== bm ? am - bm : a.idx - b.idx;
+            })
+            .map((x) => x.e);
+        }
+
+        // Anzahl Blaetter: so viele, wie der vollste Tag braucht
+        let anzahlBlaetter = 1;
+        for (const tag of tage) {
+          anzahlBlaetter = Math.max(anzahlBlaetter, Math.ceil(eintraegeProTag[tag].length / zeilenProTag[tag]));
+        }
+
+        // ---------- Hilfsfunktionen zum Zeichnen ----------
+        const passeSchriftAn = (font, text, maxW, startSz, minSz) => {
+          let sz = startSz;
+          while (sz > minSz && font.widthOfTextAtSize(text, sz) > maxW) sz -= 0.25;
+          return sz;
+        };
+
+        const kuerzeAufBreite = (font, text, maxW, sz) => {
+          if (font.widthOfTextAtSize(text, sz) <= maxW) return text;
+          let t = text;
+          while (t.length > 1 && font.widthOfTextAtSize(t + "...", sz) > maxW) t = t.slice(0, -1);
+          return t.trimEnd() + "...";
+        };
+
+        const feldRect = (form, name) => {
           try {
-            return form.getTextField(fname);
+            const f = form.getTextField(name);
+            const w = f.acroField.getWidgets()[0];
+            return { field: f, rect: w.getRectangle() };
           } catch (_) {
             return null;
           }
         };
 
-        const setCleanField = (field, value, fontSize = 10, bold = false) => {
-          if (!field) return;
-          const cleanVal = sanitizeWinAnsi(value || "").trim();
-          try {
-            field.setText(cleanVal);
-            if (typeof field.setFontSize === "function") {
-              field.setFontSize(fontSize);
-            }
-          } catch (_) {}
+        // ---------- Pro Blatt: Vorlage laden, beschriften, Felder entfernen ----------
+        const outDoc = await PDFDocument.create();
+        outDoc.setTitle(`Function Sheet KW ${kw || "XX"}`);
 
-          const widgets = field.acroField.getWidgets();
-          if (widgets && widgets.length > 0 && cleanVal) {
-            const rect = widgets[0].getRectangle();
-            const daStr = getFieldDaString(field);
-            const parsedDa = parseDefaultAppearance(daStr, rgb(0, 0, 0), fontSize);
-            const align = getFieldAlignment(field, "left");
-            const font = bold ? fontBold : fontRegular;
-            const sz = Math.min(parsedDa.size || fontSize, fontSize);
-            const x = (rect.x || 0) + 2;
-            const y = (rect.y || 0) + Math.max(2, ((rect.height || 14) - sz) / 2);
-            const w = rect.width || 40;
+        for (let blatt = 0; blatt < anzahlBlaetter; blatt++) {
+          const sheetDoc = await PDFDocument.load(templateBytes);
+          const font = await sheetDoc.embedFont(StandardFonts.Helvetica);
+          const fontB = await sheetDoc.embedFont(StandardFonts.HelveticaBold);
+          const form = sheetDoc.getForm();
+          const page = sheetDoc.getPages()[0];
+          const black = rgb(0, 0, 0);
 
-            let textW = 0;
-            try { textW = font.widthOfTextAtSize(cleanVal, sz); } catch (_) { textW = cleanVal.length * sz * 0.5; }
-
-            let drawX = x;
-            if (align === "right") drawX = (rect.x || 0) + w - 2 - textW;
-            else if (align === "center") drawX = (rect.x || 0) + (w - textW) / 2;
-
-            drawTextSafe(page, cleanVal, Math.max((rect.x || 0) + 1, drawX), y, sz, font, parsedDa.color);
-          }
-        };
-
-        const setSplitInfoField = (field, eventVal, infoVal, fontSize = 9.5) => {
-          if (!field) return;
-          const ev = sanitizeWinAnsi(eventVal || "").trim();
-          const inf = sanitizeWinAnsi(infoVal || "").trim();
-          const combined = (ev && inf) ? `${ev} – ${inf}` : (ev || inf);
-
-          try {
-            field.setText(combined);
-            if (typeof field.setFontSize === "function") {
-              field.setFontSize(fontSize);
-            }
-          } catch (_) {}
-
-          const widgets = field.acroField.getWidgets();
-          if (widgets && widgets.length > 0 && combined) {
-            const rect = widgets[0].getRectangle();
-            const daStr = getFieldDaString(field);
-            const parsedDa = parseDefaultAppearance(daStr, rgb(0, 0, 0), fontSize);
-            const sz = Math.min(parsedDa.size || fontSize, fontSize);
-            const rx = rect.x || 0;
-            const ry = (rect.y || 0) + Math.max(2, ((rect.height || 14) - sz) / 2);
-            const rw = rect.width || 300;
-
-            if (ev && inf) {
-              const splitX = rx + rw * 0.44;
-              drawTextSafe(page, ev, rx + 2, ry, sz, fontBold, parsedDa.color);
-              drawTextSafe(page, inf, splitX + 4, ry, sz, fontRegular, parsedDa.color);
-            } else {
-              drawTextSafe(page, combined, rx + 2, ry, sz, ev ? fontBold : fontRegular, parsedDa.color);
-            }
-          }
-        };
-
-        setCleanField(safeGetField("KW"), isBlanko ? "" : kw, 11, true);
-
-        const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-        const zeilenCount = 7;
-
-        for (const tag of tage) {
-          const tagObj = tageDaten[tag] || {};
-          const datumVal = isBlanko ? "" : String(tagObj.datum || "").trim();
-          const rawEintraege = isBlanko
-            ? []
-            : (Array.isArray(tagObj.eintraege) ? tagObj.eintraege.slice(0, 8) : []);
-
-          const zeilenEintraege = [];
-          if (rawEintraege.length <= zeilenCount) {
-            for (let i = 0; i < zeilenCount; i++) {
-              zeilenEintraege.push(rawEintraege[i] || null);
-            }
-          } else {
-            for (let i = 0; i < zeilenCount - 1; i++) {
-              zeilenEintraege.push(rawEintraege[i] || null);
-            }
-            const e7 = rawEintraege[6] || {};
-            const e8 = rawEintraege[7] || {};
-            const ev7 = [e7.event || e7.titel || "", e7.zeit ? `(${e7.zeit})` : "", (e7.anzahl ?? e7.pax) ? `[${e7.anzahl ?? e7.pax}]` : ""].filter(Boolean).join(" ");
-            const ev8 = [e8.event || e8.titel || "", e8.zeit ? `(${e8.zeit})` : "", (e8.anzahl ?? e8.pax) ? `[${e8.anzahl ?? e8.pax}]` : ""].filter(Boolean).join(" ");
-            const inf78 = [e7.info || "", e8.info ? `| ${e8.info}` : ""].filter(Boolean).join(" ");
-            zeilenEintraege.push({
-              zeit: e7.zeit || e8.zeit || "",
-              anzahl: ((parseFloat(String(e7.anzahl ?? e7.pax ?? 0).replace(",", ".")) || 0) + (parseFloat(String(e8.anzahl ?? e8.pax ?? 0).replace(",", ".")) || 0)) || (e7.anzahl ?? e7.pax ?? ""),
-              event: [ev7, ev8].filter(Boolean).join(" / "),
-              info: inf78
-            });
+          // KW
+          const kwF = feldRect(form, "KW");
+          if (kwF && kw) {
+            const sz = 11;
+            const y = kwF.rect.y + (kwF.rect.height - sz) / 2 + 1.5;
+            drawTextSafe(page, kw, kwF.rect.x + 2, y, sz, fontB, black);
           }
 
-          if (!isBlanko && datumVal) {
-            setCleanField(safeGetField(`${tag}_Datum`), datumVal, 9, true);
+          // "Blatt x/y" oben rechts in der Kopfzeile (nur bei mehreren Blaettern)
+          if (anzahlBlaetter > 1 && kwF) {
+            const txt = `Blatt ${blatt + 1}/${anzahlBlaetter}`;
+            const sz = 10;
+            const tw = fontB.widthOfTextAtSize(txt, sz);
+            const y = kwF.rect.y + (kwF.rect.height - sz) / 2 + 1.5;
+            drawTextSafe(page, txt, 577 - tw, y, sz, fontB, black);
           }
 
-          for (let z = 1; z <= zeilenCount; z++) {
-            const eintrag = zeilenEintraege[z - 1];
-            const uhrzeitStr = (!isBlanko && eintrag) ? String(eintrag.zeit || "").trim() : "";
-            const anzahlStr = (!isBlanko && eintrag) ? String(eintrag.anzahl ?? eintrag.pax ?? "").trim() : "";
-            const eventStr = (!isBlanko && eintrag) ? String(eintrag.event || eintrag.titel || "").trim() : "";
-            const infoStr = (!isBlanko && eintrag) ? String(eintrag.info || "").trim() : "";
+          for (const tag of tage) {
+            const tagObj = tageDaten[tag] || {};
+            const zeilen = zeilenProTag[tag];
+            const start = blatt * zeilen;
+            const teil = eintraegeProTag[tag].slice(start, start + zeilen);
 
-            setCleanField(safeGetField(`${tag}_Zeile${z}_Uhrzeit`), uhrzeitStr, 9.5, false);
-            setCleanField(safeGetField(`${tag}_Zeile${z}_Anzahl`), anzahlStr, 9.5, true);
-            setSplitInfoField(safeGetField(`${tag}_Zeile${z}_Info`), eventStr, infoStr, 9.5);
+            // Datum (Feld ist um 90 Grad gedreht -> Text von unten nach oben)
+            const datumVal = sanitizeWinAnsi(String(tagObj.datum || "")).trim();
+            const dF = feldRect(form, `${tag}_Datum`);
+            if (dF && datumVal) {
+              const r = dF.rect;
+              const maxLen = r.height - 8;
+              const sz = passeSchriftAn(fontB, datumVal, maxLen, 12, 7);
+              const tw = fontB.widthOfTextAtSize(datumVal, sz);
+              page.drawText(datumVal, {
+                x: r.x + r.width / 2 + sz * 0.35,
+                y: r.y + (r.height - tw) / 2,
+                size: sz,
+                font: fontB,
+                color: black,
+                rotate: degrees(90)
+              });
+            }
+
+            for (let z = 1; z <= zeilen; z++) {
+              const eintrag = teil[z - 1];
+              if (!eintrag) continue;
+
+              const zeitStr = sanitizeWinAnsi(String(eintrag.zeit ?? "")).trim();
+              const anzStr = sanitizeWinAnsi(String(eintrag.anzahl ?? eintrag.pax ?? "")).trim();
+              const eventStr = sanitizeWinAnsi(String(eintrag.event ?? eintrag.titel ?? "")).trim();
+              const infoStr = sanitizeWinAnsi(String(eintrag.info ?? "")).trim();
+
+              const zF = feldRect(form, `${tag}_Zeile${z}_Uhrzeit`);
+              const aF = feldRect(form, `${tag}_Zeile${z}_Anzahl`);
+              const iF = feldRect(form, `${tag}_Zeile${z}_Info`);
+
+              const baseSz = 9.5;
+
+              if (zF && zeitStr) {
+                const r = zF.rect;
+                const sz = passeSchriftAn(font, zeitStr, r.width - 4, baseSz, 6.5);
+                drawTextSafe(page, zeitStr, r.x + 2, r.y + (r.height - sz) / 2 + 1.2, sz, font, black);
+              }
+
+              if (aF && anzStr) {
+                const r = aF.rect;
+                const sz = passeSchriftAn(fontB, anzStr, r.width - 4, baseSz, 6.5);
+                const tw = fontB.widthOfTextAtSize(anzStr, sz);
+                drawTextSafe(page, anzStr, r.x + r.width - 2 - tw, r.y + (r.height - sz) / 2 + 1.2, sz, fontB, black);
+              }
+
+              if (iF && (eventStr || infoStr)) {
+                const r = iF.rect;
+                const y0 = r.y;
+                const hh = r.height;
+                const left = r.x + 3;
+                const gesamtW = r.width - 6;
+
+                if (eventStr && infoStr) {
+                  // Event fett links, Info normal rechts daneben
+                  let evSz = baseSz;
+                  let evW = fontB.widthOfTextAtSize(eventStr, evSz);
+                  const evMax = gesamtW * 0.45;
+                  if (evW > evMax) {
+                    evSz = passeSchriftAn(fontB, eventStr, evMax, baseSz, 7);
+                  }
+                  let evText = kuerzeAufBreite(fontB, eventStr, evMax, evSz);
+                  evW = fontB.widthOfTextAtSize(evText, evSz);
+
+                  const infoX = left + evW + 8;
+                  const infoMax = r.x + r.width - 3 - infoX;
+                  const inSz = passeSchriftAn(font, infoStr, infoMax, baseSz, 6.5);
+                  const inText = kuerzeAufBreite(font, infoStr, infoMax, inSz);
+
+                  drawTextSafe(page, evText, left, y0 + (hh - evSz) / 2 + 1.2, evSz, fontB, black);
+                  drawTextSafe(page, inText, infoX, y0 + (hh - inSz) / 2 + 1.2, inSz, font, black);
+                } else {
+                  const einzel = eventStr || infoStr;
+                  const fnt = eventStr ? fontB : font;
+                  const sz = passeSchriftAn(fnt, einzel, gesamtW, baseSz, 6.5);
+                  const text = kuerzeAufBreite(fnt, einzel, gesamtW, sz);
+                  drawTextSafe(page, text, left, y0 + (hh - sz) / 2 + 1.2, sz, fnt, black);
+                }
+              }
+            }
           }
+
+          // Formularfelder entfernen, damit nur der gezeichnete Text bleibt
+          bereinigeAcroFormNachZeichnen(sheetDoc, form, page);
+
+          const [kopie] = await outDoc.copyPages(sheetDoc, [0]);
+          outDoc.addPage(kopie);
         }
 
-        try {
-          form.updateFieldAppearances(fontRegular);
-        } catch (_) {}
+        const pdfBytesOut = await outDoc.save();
+        const dateiName = `Function_Sheet_KW${kw || "XX"}.pdf`;
+        ladeFsPdfHerunter(pdfBytesOut, dateiName);
 
-        try {
-          if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
-            form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
-          }
-        } catch (_) {}
-
-        const pdfBytesOut = await pdfDoc.save();
-        const blob = new Blob([pdfBytesOut], { type: "application/pdf" });
-        const url = URL.createObjectURL(blob);
-
-        const dateiName = isBlanko
-          ? "Function_Sheet_Blanko.pdf"
-          : `Function_Sheet_KW${kw || "XX"}.pdf`;
-
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = dateiName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-        zeigeFsStatus(`Fertig: "${dateiName}" wurde aus "${usedPath}" erstellt.`, "ok");
+        zeigeFsStatus(
+          `Fertig: "${dateiName}" (${anzahlBlaetter} ${anzahlBlaetter === 1 ? "Blatt" : "Blätter"}) wurde aus "${usedPath}" erstellt.`,
+          "ok"
+        );
       } catch (err) {
         zeigeFsStatus("PDF-Fehler: " + err.message, "err");
       }
     };
+
+    function ladeFsPdfHerunter(bytes, dateiName) {
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = dateiName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
 
 
     function erstelleRezeptVorlagenPfade(postenName) {
@@ -2762,7 +2811,7 @@ WICHTIGE REGELN FÜR DIE AUSGABE:
 1. Gib AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
 2. Verwende exakt die folgenden Schlüssel (Keys): "kw", "tage", "datum", "eintraege", "event", "zeit", "anzahl", "info".
 3. Alle 7 Wochentage ("Montag" bis "Sonntag") müssen im Objekt "tage" vorhanden sein. Wenn an einem Tag nichts stattfindet, lasse "eintraege": [] leer.
-4. Erfasse alle relevanten Einträge des Tages: Bis zu 4 Einträge landen links in der Zeile, Einträge 5 bis 8 rechts daneben mit Abstand, und ab Eintrag 9 wird automatisch auf ein zweites Blatt gedruckt.
+4. Erfasse alle relevanten Einträge des Tages in chronologischer Reihenfolge (nach Uhrzeit). Pro Tag gibt es 7 Zeilen (Sonntag: 6 Zeilen); weitere Einträge werden automatisch auf ein zweites Blatt gedruckt. Jede Reservierung ist ein eigener Eintrag.
 5. Halte die Texte kurz und präzise für die Küche:
    - "event": Name der Gruppe / Firma / Anlass
    - "zeit": Uhrzeit (z. B. "18:30")
