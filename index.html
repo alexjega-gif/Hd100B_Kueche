@@ -2367,6 +2367,34 @@
       return true;
     }
 
+    function bereinigeAcroFormNachZeichnen(pdfDoc, form, page) {
+      try {
+        if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
+          form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
+        }
+      } catch (_) {}
+
+      try {
+        for (const f of form.getFields()) {
+          try {
+            if (typeof f.setText === "function") f.setText("");
+          } catch (_) {}
+          try {
+            const widgets = f.acroField.getWidgets();
+            for (const w of widgets) {
+              try { page.node.removeAnnot(w.ref); } catch (_) {}
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+
+      try {
+        if (pdfDoc.catalog && typeof pdfDoc.catalog.delete === "function") {
+          pdfDoc.catalog.delete(PDFLib.PDFName.of("AcroForm"));
+        }
+      } catch (_) {}
+    }
+
     window.erstelleRezeptVorlagePdf = async (id) => {
       const r = REZEPTE_LISTE.find((i) => String(i.id) === String(id));
       if (!r) return;
@@ -2477,7 +2505,6 @@
             overrideColor: rgb(0.06, 0.11, 0.24),
             centerVerticalSingleLine: true
           });
-          try { titelField.setText(""); } catch (_) {}
         }
 
         const postenField = safeGetField("Posten");
@@ -2490,29 +2517,23 @@
             bold: true,
             centerVerticalSingleLine: true
           });
-          try { postenField.setText(""); } catch (_) {}
         }
 
         const faktorField = safeGetField("Faktor");
-        if (faktorField) {
-          if (faktorText) {
-            zeichneInFeldRect(page, fontRegular, fontBold, faktorField, faktorText, {
-              useTemplateSize: true,
-              useTemplateColor: true,
-              minFont: 7,
-              bold: true,
-              centerVerticalSingleLine: true
-            });
-          }
-          try { faktorField.setText(""); } catch (_) {}
+        if (faktorField && faktorText) {
+          zeichneInFeldRect(page, fontRegular, fontBold, faktorField, faktorText, {
+            useTemplateSize: true,
+            useTemplateColor: true,
+            minFont: 7,
+            bold: true,
+            centerVerticalSingleLine: true
+          });
         }
 
         const mengenField = safeGetField("Zutaten_Mengen");
         const namenField = safeGetField("Zutaten_Namen");
         if (mengenField && namenField) {
           zeichneZutatenInFelder(page, fontRegular, fontBold, mengenField, namenField, mengenZeilen, namenZeilen);
-          try { mengenField.setText(""); } catch (_) {}
-          try { namenField.setText(""); } catch (_) {}
         } else {
           if (mengenField) {
             zeichneInFeldRect(page, fontRegular, fontBold, mengenField, mengenZeilen.join("\n"), {
@@ -2521,7 +2542,6 @@
               minFont: 5.5,
               bold: true
             });
-            try { mengenField.setText(""); } catch (_) {}
           }
           if (namenField) {
             zeichneInFeldRect(page, fontRegular, fontBold, namenField, namenZeilen.join("\n"), {
@@ -2530,7 +2550,6 @@
               minFont: 5.5,
               bold: false
             });
-            try { namenField.setText(""); } catch (_) {}
           }
         }
 
@@ -2542,7 +2561,6 @@
             minFont: 5.5,
             bold: false
           });
-          try { anleitungField.setText(""); } catch (_) {}
         }
 
         const bemerkungField = safeGetField("Bemerkungen");
@@ -2553,25 +2571,9 @@
             minFont: 5.5,
             bold: false
           });
-          try { bemerkungField.setText(""); } catch (_) {}
         }
 
-        if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
-          form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
-        }
-
-        try {
-          form.flatten();
-        } catch (flattenErr) {
-          for (const f of form.getFields()) {
-            try {
-              const widgets = f.acroField.getWidgets();
-              for (const w of widgets) {
-                page.node.removeAnnot(w.ref);
-              }
-            } catch (_) {}
-          }
-        }
+        bereinigeAcroFormNachZeichnen(pdfDoc, form, page);
 
         const outBytes = await pdfDoc.save();
         const blob = new Blob([outBytes], { type: "application/pdf" });
