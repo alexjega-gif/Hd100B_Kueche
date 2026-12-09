@@ -2368,30 +2368,27 @@
     }
 
     function bereinigeAcroFormNachZeichnen(pdfDoc, form, page) {
+      const { PDFName, PDFDict } = PDFLib;
+
+      // 1) Alle Widget-Annotationen (= die Formularfelder) von JEDER Seite entfernen.
+      //    Wichtig: PDFWidgetAnnotation hat KEIN .ref, daher ueber das Annots-Array der Seite gehen.
       try {
-        if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
-          form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
+        for (const pg of pdfDoc.getPages()) {
+          const annots = pg.node.Annots();
+          if (!annots) continue;
+          for (let i = annots.size() - 1; i >= 0; i--) {
+            const entry = annots.get(i);
+            const dict = pdfDoc.context.lookupMaybe(entry, PDFDict);
+            const subtype = dict && dict.get(PDFName.of("Subtype"));
+            if (dict && subtype === PDFName.of("Widget")) annots.remove(i);
+          }
+          if (annots.size() === 0) pg.node.delete(PDFName.of("Annots"));
         }
       } catch (_) {}
 
+      // 2) AcroForm-Eintrag komplett aus dem Katalog loeschen (inkl. NeedAppearances)
       try {
-        for (const f of form.getFields()) {
-          try {
-            if (typeof f.setText === "function") f.setText("");
-          } catch (_) {}
-          try {
-            const widgets = f.acroField.getWidgets();
-            for (const w of widgets) {
-              try { page.node.removeAnnot(w.ref); } catch (_) {}
-            }
-          } catch (_) {}
-        }
-      } catch (_) {}
-
-      try {
-        if (pdfDoc.catalog && typeof pdfDoc.catalog.delete === "function") {
-          pdfDoc.catalog.delete(PDFLib.PDFName.of("AcroForm"));
-        }
+        pdfDoc.catalog.delete(PDFName.of("AcroForm"));
       } catch (_) {}
     }
 
