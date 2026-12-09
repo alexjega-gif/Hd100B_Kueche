@@ -2240,7 +2240,7 @@
       const daStr = getFieldDaString(field);
       const parsedDa = parseDefaultAppearance(daStr, opts.fallbackColor || rgb(0, 0, 0), opts.defaultSize || 10);
       const color = opts.useTemplateColor ? parsedDa.color : (opts.overrideColor || parsedDa.color);
-      const maxFont = opts.useTemplateSize ? parsedDa.size : (opts.maxFont || parsedDa.size);
+      const maxFont = opts.maxFont || (opts.useTemplateSize ? parsedDa.size : parsedDa.size);
       const minFont = opts.minFont || 5.5;
       const align = opts.respectQuadding ? getFieldAlignment(field, opts.align || "left") : (opts.align || "left");
       const font = opts.bold ? fontBold : fontRegular;
@@ -2313,7 +2313,7 @@
       const count = Math.min(mengenZeilen.length, namenZeilen.length);
       if (count === 0) return false;
 
-      const startMax = Math.max(mDa.size, nDa.size, 9);
+      const startMax = 11.5; // waechst automatisch bis zum Feldrand, schrumpft bei langen Rezepten
       const minFont = 5.5;
       let chosenSz = minFont;
       let plans = [];
@@ -2554,6 +2554,7 @@
         if (anleitungField) {
           zeichneInFeldRect(page, fontRegular, fontBold, anleitungField, anleitungText, {
             useTemplateSize: true,
+            maxFont: 12,
             useTemplateColor: true,
             minFont: 5.5,
             bold: false
@@ -2564,6 +2565,7 @@
         if (bemerkungField) {
           zeichneInFeldRect(page, fontRegular, fontBold, bemerkungField, bemerkungText, {
             useTemplateSize: true,
+            maxFont: 11,
             useTemplateColor: true,
             minFont: 5.5,
             bold: false
