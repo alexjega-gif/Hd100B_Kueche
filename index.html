@@ -2099,63 +2099,156 @@
         .trim();
     }
 
-    function berechneAutoFontSize(text, fieldWidth, fieldHeight, maxFont = 10, minFont = 5.5) {
-      const clean = String(text || "").trim();
-      if (!clean || !fieldWidth || !fieldHeight) return maxFont;
-
-      const zeilen = clean.split(/\r?\n/);
-      for (let size = maxFont; size >= minFont; size -= 0.5) {
-        const charWidth = size * 0.52;
-        const lineHeight = size * 1.28;
-        const charsPerLine = Math.max(8, Math.floor((fieldWidth - 6) / charWidth));
-        const maxLines = Math.max(1, Math.floor((fieldHeight - 4) / lineHeight));
-
-        let benoetigteZeilen = 0;
-        for (const z of zeilen) {
-          if (z.length === 0) {
-            benoetigteZeilen += 1;
-          } else {
-            benoetigteZeilen += Math.ceil(z.length / charsPerLine);
-          }
-        }
-        if (benoetigteZeilen <= maxLines) {
-          return size;
-        }
+    function parsePdfColorFromDA(daStr, fallbackRgb) {
+      const { rgb } = PDFLib;
+      if (!daStr) return fallbackRgb;
+      const m = String(daStr).match(/([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+rg/);
+      if (m) {
+        const r = Math.min(1, Math.max(0, parseFloat(m[1]) || 0));
+        const g = Math.min(1, Math.max(0, parseFloat(m[2]) || 0));
+        const b = Math.min(1, Math.max(0, parseFloat(m[3]) || 0));
+        return rgb(r, g, b);
       }
-      return minFont;
+      return fallbackRgb;
     }
 
-    function setzeTextFeldAutoFit(form, fieldNames, text, maxFont = 10, minFont = 5.5) {
-      const names = Array.isArray(fieldNames) ? fieldNames : [fieldNames];
-      const wert = String(text || "");
+    function zeichneTextInFeldRect(page, fontRegular, fontBold, field, text, maxFont = 10, minFont = 5.5, align = "left", defaultColor = null, useBold = false) {
+      const { rgb } = PDFLib;
+      const str = String(text || "").trim();
+      if (!str || !field) return;
 
-      for (const name of names) {
-        try {
-          const field = form.getTextField(name);
-          if (!field) continue;
+      const widgets = field.acroField.getWidgets();
+      if (!widgets || widgets.length === 0) return;
 
-          const widgets = field.acroField.getWidgets();
-          let w = 0;
-          let h = 0;
-          if (widgets && widgets.length > 0) {
-            const rect = widgets[0].getRectangle();
-            w = rect.width || 0;
-            h = rect.height || 0;
+      const rect = widgets[0].getRectangle();
+      const x = rect.x || 0;
+      const y = rect.y || 0;
+      const w = rect.width || 0;
+      const h = rect.height || 0;
+      if (w <= 2 || h <= 2) return;
+
+      let daStr = "";
+      try {
+        const daObj = field.acroField.dict.get(PDFLib.PDFName.of("DA"));
+        if (daObj && typeof daObj.decodeText === "function") {
+          daStr = daObj.decodeText();
+        } else if (daObj) {
+          daStr = String(daObj);
+        }
+      } catch (_) {}
+
+      const color = defaultColor || parsePdfColorFromDA(daStr, rgb(0, 0, 0));
+      const font = useBold ? fontBold : fontRegular;
+
+      const padX = 3;
+      const padY = 2;
+      const innerW = Math.max(10, w - 2 * padX);
+      const innerH = Math.max(6, h - 2 * padY);
+
+      const rawLines = str.split(/\r?\n/);
+      let chosenSize = minFont;
+      let wrappedLines = [];
+
+      for (let sz = maxFont; sz >= minFont; sz -= 0.5) {
+        const lineHeight = sz * 1.24;
+        const maxLines = Math.max(1, Math.floor(innerH / lineHeight));
+        const lines = [];
+
+        for (const rawLine of rawLines) {
+          if (rawLine.trim() === "") {
+            lines.push("");
+            continue;
           }
+          const words = rawLine.split(/\s+/);
+          let current = "";
+          for (const word of words) {
+            const test = current ? `${current} ${word}` : word;
+            let testWidth = 0;
+            try {
+              testWidth = font.widthOfTextAtSize(test, sz);
+            } catch (_) {
+              testWidth = test.length * sz * 0.52;
+            }
 
-          if (wert.includes("\n") && typeof field.enableMultiline === "function") {
-            field.enableMultiline();
+            if (testWidth <= innerW || !current) {
+              if (testWidth > innerW) {
+                let chunk = "";
+                for (const ch of test) {
+                  const chTest = chunk + ch;
+                  let cw = 0;
+                  try { cw = font.widthOfTextAtSize(chTest, sz); } catch (_) { cw = chTest.length * sz * 0.52; }
+                  if (cw <= innerW || !chunk) {
+                    chunk = chTest;
+                  } else {
+                    lines.push(chunk);
+                    chunk = ch;
+                  }
+                }
+                current = chunk;
+              } else {
+                current = test;
+              }
+            } else {
+              lines.push(current);
+              current = word;
+            }
           }
+          if (current !== "") {
+            lines.push(current);
+          }
+        }
 
-          const fontSize = berechneAutoFontSize(wert, w, h, maxFont, minFont);
-          field.setFontSize(fontSize);
-          field.setText(wert);
-          return true;
-        } catch (e) {
-          // Feldname in dieser Vorlage nicht vorhanden -> nächsten Kandidaten testen
+        if (lines.length <= maxLines || sz === minFont) {
+          chosenSize = sz;
+          wrappedLines = lines.slice(0, maxLines);
+          break;
         }
       }
-      return false;
+
+      const lineHeight = chosenSize * 1.24;
+      const isSingleLine = maxFont <= 12 && !str.includes("\n") && wrappedLines.length === 1;
+      let startY = isSingleLine
+        ? y + (h - chosenSize) / 2 + 1
+        : y + h - padY - chosenSize;
+
+      for (let i = 0; i < wrappedLines.length; i++) {
+        const lineText = wrappedLines[i];
+        const lineY = startY - i * lineHeight;
+        if (lineY < y + 1) break;
+
+        let lineW = 0;
+        try {
+          lineW = font.widthOfTextAtSize(lineText, chosenSize);
+        } catch (_) {
+          lineW = lineText.length * chosenSize * 0.52;
+        }
+
+        let drawX = x + padX;
+        if (align === "right") {
+          drawX = x + w - padX - lineW;
+        } else if (align === "center") {
+          drawX = x + (w - lineW) / 2;
+        }
+
+        try {
+          page.drawText(lineText, {
+            x: Math.max(x + 1, drawX),
+            y: lineY,
+            size: chosenSize,
+            font,
+            color
+          });
+        } catch (_) {
+          const safeText = lineText.replace(/[^\x20-\x7E\u00C0-\u00FF]/g, "?");
+          page.drawText(safeText, {
+            x: Math.max(x + 1, drawX),
+            y: lineY,
+            size: chosenSize,
+            font,
+            color
+          });
+        }
+      }
     }
 
     window.erstelleRezeptVorlagePdf = async (id) => {
@@ -2201,10 +2294,13 @@
           return;
         }
 
-        const { PDFDocument, StandardFonts } = PDFLib;
+        const { PDFDocument, StandardFonts, rgb } = PDFLib;
         const pdfDoc = await PDFDocument.load(pdfBytes);
         const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
         const form = pdfDoc.getForm();
+        const pages = pdfDoc.getPages();
+        const page = pages[0];
 
         const titelText = t(r.titel);
         const anleitungText = htmlZuPlainText(r.a);
@@ -2241,19 +2337,32 @@
           });
         }
 
-        setzeTextFeldAutoFit(form, ["Titel"], titelText, 16, 10);
-        setzeTextFeldAutoFit(form, ["Posten"], postenName, 11, 7.5);
-        setzeTextFeldAutoFit(form, ["Faktor"], faktorText, 10, 7);
-        setzeTextFeldAutoFit(form, ["Zutaten_Mengen"], mengenZeilen.join("\n"), 9.5, 5.5);
-        setzeTextFeldAutoFit(form, ["Zutaten_Namen"], namenZeilen.join("\n"), 9.5, 5.5);
-        setzeTextFeldAutoFit(form, ["Anleitung"], anleitungText, 9.5, 5.5);
-        setzeTextFeldAutoFit(form, ["Bemerkungen"], bemerkungText, 9, 5.5);
+        const fieldMap = [
+          { names: ["Titel"], val: titelText, maxF: 18, minF: 11, align: "left", col: rgb(0.06, 0.11, 0.24), bold: true },
+          { names: ["Posten"], val: postenName, maxF: 12, minF: 8, align: "right", col: null, bold: true },
+          { names: ["Faktor"], val: faktorText, maxF: 10, minF: 7.5, align: "left", col: rgb(0, 0, 0), bold: true },
+          { names: ["Zutaten_Mengen"], val: mengenZeilen.join("\n"), maxF: 9.5, minF: 6, align: "left", col: rgb(0, 0, 0), bold: true },
+          { names: ["Zutaten_Namen"], val: namenZeilen.join("\n"), maxF: 9.5, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false },
+          { names: ["Anleitung"], val: anleitungText, maxF: 9.5, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false },
+          { names: ["Bemerkungen"], val: bemerkungText, maxF: 9, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false }
+        ];
 
-        form.updateFieldAppearances(fontRegular);
-        if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
-          form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
+        for (const fm of fieldMap) {
+          for (const fname of fm.names) {
+            try {
+              const tf = form.getTextField(fname);
+              if (tf) {
+                zeichneTextInFeldRect(page, fontRegular, fontBold, tf, fm.val, fm.maxF, fm.minF, fm.align, fm.col, fm.bold);
+                try { tf.setText(""); } catch (_) {}
+                break;
+              }
+            } catch (_) {}
+          }
         }
-        form.flatten();
+
+        try {
+          form.flatten();
+        } catch (_) {}
 
         const outBytes = await pdfDoc.save();
         const blob = new Blob([outBytes], { type: "application/pdf" });
@@ -2553,4 +2662,3 @@ EXAKTES ZIEL-FORMAT:
   </script>
 </body>
 </html>
-	
