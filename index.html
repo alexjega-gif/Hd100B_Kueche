@@ -2250,6 +2250,10 @@
         setzeTextFeldAutoFit(form, ["Bemerkungen"], bemerkungText, 9, 5.5);
 
         form.updateFieldAppearances(fontRegular);
+        if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
+          form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
+        }
+        form.flatten();
 
         const outBytes = await pdfDoc.save();
         const blob = new Blob([outBytes], { type: "application/pdf" });
