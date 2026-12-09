@@ -1583,6 +1583,9 @@
           if (typeof fuelleFsPromptBox === "function") {
             fuelleFsPromptBox();
           }
+          if (typeof fuelleFsPromptBox === "function") {
+            fuelleFsPromptBox();
+          }
         } else if (view === "orders") {
           app.innerHTML = renderOrdersView(ui);
         } else if (view === "menu") {
@@ -1624,7 +1627,14 @@
           if (r) {
             const recTitle = currentLang === "de" ? "REZEPT" : "RECIPE";
             app.innerHTML = `
-              ${renderSubBar(recTitle, ui, true, true)}
+              <div class="sub-bar">
+              <div></div>
+              <h1 class="sub-title">${recTitle}</h1>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" class="btn btn-sm btn-primary no-print" onclick="erstelleRezeptVorlagePdf('${r.id}')" title="Posten-Vorlage PDF erstellen">📄 PDF</button>
+                <button type="button" class="btn btn-sm no-print" onclick="window.print()" title="Drucken">🖨️</button>
+              </div>
+            </div>
               <div class="detail">
                 <h2>${t(r.titel)}</h2>
                 <div class="rechner-box">
@@ -2046,6 +2056,217 @@
     zeigeFsStatus("PDF-Fehler: " + err.message, "err");
   }
 };
+
+
+    function erstelleRezeptVorlagenPfade(postenName) {
+      const clean = String(postenName || "").trim();
+      const normalized = clean
+        .replace(/ä/gi, "ae")
+        .replace(/ö/gi, "oe")
+        .replace(/ü/gi, "ue")
+        .replace(/ß/gi, "ss")
+        .replace(/â|à|á/gi, "a")
+        .replace(/ê|è|é/gi, "e");
+
+      const pascal = normalized
+        .split(/[^a-zA-Z0-9]+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join("_");
+
+      const snakeLower = pascal.toLowerCase();
+
+      return [
+        pascal ? `vorlagen/rezepte/${pascal}_AcroForm_A4.pdf` : null,
+        pascal ? `${pascal}_AcroForm_A4.pdf` : null,
+        snakeLower ? `vorlagen/rezepte/${snakeLower}.pdf` : null,
+        "vorlagen/rezepte/default.pdf"
+      ].filter(Boolean);
+    }
+
+    function htmlZuPlainText(raw) {
+      const str = t(raw);
+      if (!str) return "";
+      return str
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/p>/gi, "\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    function berechneAutoFontSize(text, fieldWidth, fieldHeight, maxFont = 10, minFont = 5.5) {
+      const clean = String(text || "").trim();
+      if (!clean || !fieldWidth || !fieldHeight) return maxFont;
+
+      const zeilen = clean.split(/\r?\n/);
+      for (let size = maxFont; size >= minFont; size -= 0.5) {
+        const charWidth = size * 0.52;
+        const lineHeight = size * 1.28;
+        const charsPerLine = Math.max(8, Math.floor((fieldWidth - 6) / charWidth));
+        const maxLines = Math.max(1, Math.floor((fieldHeight - 4) / lineHeight));
+
+        let benoetigteZeilen = 0;
+        for (const z of zeilen) {
+          if (z.length === 0) {
+            benoetigteZeilen += 1;
+          } else {
+            benoetigteZeilen += Math.ceil(z.length / charsPerLine);
+          }
+        }
+        if (benoetigteZeilen <= maxLines) {
+          return size;
+        }
+      }
+      return minFont;
+    }
+
+    function setzeTextFeldAutoFit(form, fieldNames, text, maxFont = 10, minFont = 5.5) {
+      const names = Array.isArray(fieldNames) ? fieldNames : [fieldNames];
+      const wert = String(text || "");
+
+      for (const name of names) {
+        try {
+          const field = form.getTextField(name);
+          if (!field) continue;
+
+          const widgets = field.acroField.getWidgets();
+          let w = 0;
+          let h = 0;
+          if (widgets && widgets.length > 0) {
+            const rect = widgets[0].getRectangle();
+            w = rect.width || 0;
+            h = rect.height || 0;
+          }
+
+          if (wert.includes("\n") && typeof field.enableMultiline === "function") {
+            field.enableMultiline();
+          }
+
+          const fontSize = berechneAutoFontSize(wert, w, h, maxFont, minFont);
+          field.setFontSize(fontSize);
+          field.setText(wert);
+          return true;
+        } catch (e) {
+          // Feldname in dieser Vorlage nicht vorhanden -> nächsten Kandidaten testen
+        }
+      }
+      return false;
+    }
+
+    window.erstelleRezeptVorlagePdf = async (id) => {
+      const r = REZEPTE_LISTE.find((i) => String(i.id) === String(id));
+      if (!r) return;
+
+      try {
+        if (!window.PDFLib) {
+          throw new Error("PDF-Lib nicht geladen.");
+        }
+
+        const faktorInput = document.getElementById("menge-input");
+        const faktor = faktorInput
+          ? (parseFloat(String(faktorInput.value).replace(",", ".")) || 1)
+          : 1;
+
+        const postenName = String(r.posten || "").trim();
+        const kandidaten = erstelleRezeptVorlagenPfade(postenName);
+
+        let pdfBytes = null;
+        for (const pfad of kandidaten) {
+          try {
+            const resp = await fetch(pfad, { cache: "no-store" });
+            if (resp.ok) {
+              const buf = await resp.arrayBuffer();
+              if (buf && buf.byteLength > 100) {
+                pdfBytes = buf;
+                break;
+              }
+            }
+          } catch (_) {
+            // Weiter mit Fallback
+          }
+        }
+
+        if (!pdfBytes) {
+          alert(
+            currentLang === "de"
+              ? `Keine PDF-Vorlage gefunden (${kandidaten.join(" oder ")}). Es wird der normale Druck geöffnet.`
+              : `No PDF template found (${kandidaten.join(" or ")}). Opening standard print.`
+          );
+          window.print();
+          return;
+        }
+
+        const { PDFDocument, StandardFonts } = PDFLib;
+        const pdfDoc = await PDFDocument.load(pdfBytes);
+        const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+        const form = pdfDoc.getForm();
+
+        const titelText = t(r.titel);
+        const anleitungText = htmlZuPlainText(r.a);
+        const bemerkungText = htmlZuPlainText(r.bemerkung || r.bemerkungen || r.hinweis || "");
+        const faktorText = faktor.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+
+        const mengenZeilen = [];
+        const namenZeilen = [];
+
+        if (Array.isArray(r.z)) {
+          r.z.forEach((item) => {
+            const einheitText = t(item.e);
+            const zutatName = t(item.n);
+            const basisMenge = typeof item.m === "number"
+              ? item.m
+              : parseFloat(String(item.m || "0").replace(",", "."));
+            const istNB =
+              !basisMenge ||
+              basisMenge === 0 ||
+              einheitText.toLowerCase().includes("n.b") ||
+              einheitText.toLowerCase().includes("a.n") ||
+              einheitText.toLowerCase().includes("t.t");
+
+            let mengeEinheitStr = "";
+            if (istNB) {
+              mengeEinheitStr = einheitText || "n.B.:";
+            } else {
+              const calc = (basisMenge * faktor).toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+              mengeEinheitStr = `${calc} ${einheitText}`.trim();
+            }
+
+            mengenZeilen.push(mengeEinheitStr);
+            namenZeilen.push(zutatName);
+          });
+        }
+
+        setzeTextFeldAutoFit(form, ["Titel"], titelText, 16, 10);
+        setzeTextFeldAutoFit(form, ["Posten"], postenName, 11, 7.5);
+        setzeTextFeldAutoFit(form, ["Faktor"], faktorText, 10, 7);
+        setzeTextFeldAutoFit(form, ["Zutaten_Mengen"], mengenZeilen.join("\n"), 9.5, 5.5);
+        setzeTextFeldAutoFit(form, ["Zutaten_Namen"], namenZeilen.join("\n"), 9.5, 5.5);
+        setzeTextFeldAutoFit(form, ["Anleitung"], anleitungText, 9.5, 5.5);
+        setzeTextFeldAutoFit(form, ["Bemerkungen"], bemerkungText, 9, 5.5);
+
+        form.updateFieldAppearances(fontRegular);
+
+        const outBytes = await pdfDoc.save();
+        const blob = new Blob([outBytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+
+        const safeTitle = titelText.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g, "_") || "Rezept";
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${safeTitle}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (err) {
+        alert("Vorlage-PDF Fehler: " + err.message);
+      }
+    };
 
     window.openNoteModal = (recipeId = null) => {
       const ui = TEXTS[currentLang] || TEXTS.de;
