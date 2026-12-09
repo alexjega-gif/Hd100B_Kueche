@@ -2099,21 +2099,79 @@
         .trim();
     }
 
-    function parsePdfColorFromDA(daStr, fallbackRgb) {
+    function sanitizeWinAnsi(text) {
+      return String(text || "")
+        .replace(/\u2013|\u2014/g, "-")
+        .replace(/\u2018|\u2019/g, "'")
+        .replace(/\u201c|\u201d/g, '"')
+        .replace(/\u2026/g, "...")
+        .replace(/\u00a0/g, " ")
+        .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, "?");
+    }
+
+    function parseDefaultAppearance(daStr, fallbackColor, fallbackSize) {
       const { rgb } = PDFLib;
-      if (!daStr) return fallbackRgb;
-      const m = String(daStr).match(/([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+rg/);
-      if (m) {
-        const r = Math.min(1, Math.max(0, parseFloat(m[1]) || 0));
-        const g = Math.min(1, Math.max(0, parseFloat(m[2]) || 0));
-        const b = Math.min(1, Math.max(0, parseFloat(m[3]) || 0));
-        return rgb(r, g, b);
+      let color = fallbackColor;
+      let size = fallbackSize;
+      const str = String(daStr || "");
+
+      const mRgb = str.match(/([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+rg/);
+      if (mRgb) {
+        color = rgb(
+          Math.min(1, Math.max(0, parseFloat(mRgb[1]) || 0)),
+          Math.min(1, Math.max(0, parseFloat(mRgb[2]) || 0)),
+          Math.min(1, Math.max(0, parseFloat(mRgb[3]) || 0))
+        );
+      } else {
+        const mGray = str.match(/([0-9.]+)\s+g/);
+        if (mGray) {
+          const g = Math.min(1, Math.max(0, parseFloat(mGray[1]) || 0));
+          color = rgb(g, g, g);
+        }
       }
-      return fallbackRgb;
+
+      const mSize = str.match(/\/[A-Za-z0-9_.-]+\s+([0-9.]+)\s+Tf/);
+      if (mSize) {
+        const parsed = parseFloat(mSize[1]);
+        if (parsed > 0) size = parsed;
+      }
+
+      return { color, size };
+    }
+
+    function getFieldDaString(field) {
+      try {
+        const daObj = field.acroField.dict.get(PDFLib.PDFName.of("DA"));
+        if (daObj && typeof daObj.decodeText === "function") return daObj.decodeText();
+        if (daObj) return String(daObj);
+      } catch (_) {}
+      try {
+        const widgets = field.acroField.getWidgets();
+        if (widgets && widgets.length > 0) {
+          const wDa = widgets[0].dict.get(PDFLib.PDFName.of("DA"));
+          if (wDa && typeof wDa.decodeText === "function") return wDa.decodeText();
+          if (wDa) return String(wDa);
+        }
+      } catch (_) {}
+      return "";
+    }
+
+    function getFieldAlignment(field, defaultAlign = "left") {
+      try {
+        let q = field.acroField.getQuadding ? field.acroField.getQuadding() : null;
+        if (q === undefined || q === null) {
+          const qObj = field.acroField.dict.get(PDFLib.PDFName.of("Q"));
+          if (qObj && typeof qObj.asNumber === "function") q = qObj.asNumber();
+        }
+        if (q === 1) return "center";
+        if (q === 2) return "right";
+        if (q === 0) return "left";
+      } catch (_) {}
+      return defaultAlign;
     }
 
     function umbrecheZeilen(font, text, innerW, sz) {
-      const rawLines = String(text || "").split(/\r?\n/);
+      const rawLines = sanitizeWinAnsi(text).split(/\r?\n/);
       const out = [];
       for (const rawLine of rawLines) {
         if (rawLine.trim() === "") {
@@ -2123,22 +2181,18 @@
         const words = rawLine.split(/\s+/);
         let current = "";
         for (const word of words) {
-          const test = current ? `${current} ${word}` : word;
-          let testWidth = 0;
-          try {
-            testWidth = font.widthOfTextAtSize(test, sz);
-          } catch (_) {
-            testWidth = test.length * sz * 0.52;
-          }
-          if (testWidth <= innerW || !current) {
-            if (testWidth > innerW) {
+          const candidate = current ? `${current} ${word}` : word;
+          let w = 0;
+          try { w = font.widthOfTextAtSize(candidate, sz); } catch (_) { w = candidate.length * sz * 0.52; }
+          if (w <= innerW || !current) {
+            if (w > innerW) {
               let chunk = "";
-              for (const ch of test) {
-                const chTest = chunk + ch;
+              for (const ch of candidate) {
+                const cTest = chunk + ch;
                 let cw = 0;
-                try { cw = font.widthOfTextAtSize(chTest, sz); } catch (_) { cw = chTest.length * sz * 0.52; }
+                try { cw = font.widthOfTextAtSize(cTest, sz); } catch (_) { cw = cTest.length * sz * 0.52; }
                 if (cw <= innerW || !chunk) {
-                  chunk = chTest;
+                  chunk = cTest;
                 } else {
                   out.push(chunk);
                   chunk = ch;
@@ -2146,150 +2200,141 @@
               }
               current = chunk;
             } else {
-              current = test;
+              current = candidate;
             }
           } else {
             out.push(current);
             current = word;
           }
         }
-        if (current !== "") {
-          out.push(current);
-        }
+        if (current !== "") out.push(current);
       }
       return out;
     }
 
-    function drawSafeText(page, text, x, y, size, font, color) {
+    function drawTextSafe(page, text, x, y, size, font, color) {
+      const safe = sanitizeWinAnsi(text);
       try {
-        page.drawText(text, { x, y, size, font, color });
+        page.drawText(safe, { x, y, size, font, color });
       } catch (_) {
-        const safeText = String(text || "").replace(/[^\x20-\x7E\u00C0-\u00FF]/g, "?");
-        page.drawText(safeText, { x, y, size, font, color });
+        const asciiOnly = safe.replace(/[^\x20-\x7E]/g, "?");
+        page.drawText(asciiOnly, { x, y, size, font, color });
       }
     }
 
-    function zeichneTextInFeldRect(page, fontRegular, fontBold, field, text, maxFont = 10, minFont = 5.5, align = "left", defaultColor = null, useBold = false) {
+    function zeichneInFeldRect(page, fontRegular, fontBold, field, text, opts = {}) {
       const { rgb } = PDFLib;
-      const str = String(text || "").trim();
-      if (!str || !field) return;
+      if (!field) return false;
+      const raw = sanitizeWinAnsi(text).trim();
+      if (!raw) return false;
 
       const widgets = field.acroField.getWidgets();
-      if (!widgets || widgets.length === 0) return;
-
+      if (!widgets || widgets.length === 0) return false;
       const rect = widgets[0].getRectangle();
       const x = rect.x || 0;
       const y = rect.y || 0;
       const w = rect.width || 0;
       const h = rect.height || 0;
-      if (w <= 2 || h <= 2) return;
+      if (w <= 2 || h <= 2) return false;
 
-      let daStr = "";
-      try {
-        const daObj = field.acroField.dict.get(PDFLib.PDFName.of("DA"));
-        if (daObj && typeof daObj.decodeText === "function") {
-          daStr = daObj.decodeText();
-        } else if (daObj) {
-          daStr = String(daObj);
-        }
-      } catch (_) {}
+      const daStr = getFieldDaString(field);
+      const parsedDa = parseDefaultAppearance(daStr, opts.fallbackColor || rgb(0, 0, 0), opts.defaultSize || 10);
+      const color = opts.useTemplateColor ? parsedDa.color : (opts.overrideColor || parsedDa.color);
+      const maxFont = opts.useTemplateSize ? parsedDa.size : (opts.maxFont || parsedDa.size);
+      const minFont = opts.minFont || 5.5;
+      const align = opts.respectQuadding ? getFieldAlignment(field, opts.align || "left") : (opts.align || "left");
+      const font = opts.bold ? fontBold : fontRegular;
 
-      const color = defaultColor || parsePdfColorFromDA(daStr, rgb(0, 0, 0));
-      const font = useBold ? fontBold : fontRegular;
-
-      const padX = 3;
-      const padY = 2;
-      const innerW = Math.max(10, w - 2 * padX);
+      const padX = opts.padX ?? 3;
+      const padY = opts.padY ?? 2;
+      const innerW = Math.max(8, w - 2 * padX);
       const innerH = Math.max(6, h - 2 * padY);
 
       let chosenSize = minFont;
-      let wrappedLines = [];
+      let lines = [];
 
       for (let sz = maxFont; sz >= minFont; sz -= 0.5) {
-        const lineHeight = sz * 1.24;
-        const maxLines = Math.max(1, Math.floor(innerH / lineHeight));
-        const lines = umbrecheZeilen(font, str, innerW, sz);
-
-        if (lines.length <= maxLines || sz === minFont) {
+        const lineH = sz * (opts.lineFactor || 1.24);
+        const maxLines = Math.max(1, Math.floor(innerH / lineH));
+        const wrapped = umbrecheZeilen(font, raw, innerW, sz);
+        if (wrapped.length <= maxLines || sz <= minFont) {
           chosenSize = sz;
-          wrappedLines = lines.slice(0, maxLines);
+          lines = wrapped.slice(0, maxLines);
           break;
         }
       }
 
-      const lineHeight = chosenSize * 1.24;
-      const isSingleLine = maxFont <= 13 && !str.includes("\n") && wrappedLines.length === 1;
-      let startY = isSingleLine
-        ? y + (h - chosenSize) / 2 + 1
+      const lineH = chosenSize * (opts.lineFactor || 1.24);
+      const singleLineCentered = opts.centerVerticalSingleLine && !raw.includes("\n") && lines.length === 1;
+      const startY = singleLineCentered
+        ? y + (h - chosenSize) / 2 + 0.5
         : y + h - padY - chosenSize;
 
-      for (let i = 0; i < wrappedLines.length; i++) {
-        const lineText = wrappedLines[i];
-        const lineY = startY - i * lineHeight;
-        if (lineY < y + 1) break;
+      for (let i = 0; i < lines.length; i++) {
+        const lineY = startY - i * lineH;
+        if (lineY < y + 0.5) break;
 
         let lineW = 0;
-        try {
-          lineW = font.widthOfTextAtSize(lineText, chosenSize);
-        } catch (_) {
-          lineW = lineText.length * chosenSize * 0.52;
-        }
+        try { lineW = font.widthOfTextAtSize(lines[i], chosenSize); } catch (_) { lineW = lines[i].length * chosenSize * 0.52; }
 
         let drawX = x + padX;
-        if (align === "right") {
-          drawX = x + w - padX - lineW;
-        } else if (align === "center") {
-          drawX = x + (w - lineW) / 2;
-        }
+        if (align === "right") drawX = x + w - padX - lineW;
+        else if (align === "center") drawX = x + (w - lineW) / 2;
 
-        drawSafeText(page, lineText, Math.max(x + 1, drawX), lineY, chosenSize, font, color);
+        drawTextSafe(page, lines[i], Math.max(x + 1, drawX), lineY, chosenSize, font, color);
       }
+
+      return true;
     }
 
-    function zeichneZutatenSynchron(page, fontRegular, fontBold, mengenField, namenField, mengenZeilen, namenZeilen) {
+    function zeichneZutatenInFelder(page, fontRegular, fontBold, mengenField, namenField, mengenZeilen, namenZeilen) {
       const { rgb } = PDFLib;
-      if (!mengenField || !namenField || !Array.isArray(mengenZeilen) || !Array.isArray(namenZeilen)) return;
+      if (!mengenField || !namenField || !Array.isArray(mengenZeilen) || !Array.isArray(namenZeilen)) return false;
 
       const mWidgets = mengenField.acroField.getWidgets();
       const nWidgets = namenField.acroField.getWidgets();
-      if (!mWidgets || !mWidgets.length || !nWidgets || !nWidgets.length) return;
+      if (!mWidgets || !mWidgets.length || !nWidgets || !nWidgets.length) return false;
 
       const mRect = mWidgets[0].getRectangle();
       const nRect = nWidgets[0].getRectangle();
+
+      const mDa = parseDefaultAppearance(getFieldDaString(mengenField), rgb(0, 0, 0), 9);
+      const nDa = parseDefaultAppearance(getFieldDaString(namenField), rgb(0, 0, 0), 9);
 
       const mX = (mRect.x || 85) + 3;
       const mW = Math.max(10, (mRect.width || 70) - 6);
       const nX = (nRect.x || 158) + 3;
       const nW = Math.max(10, (nRect.width || 144) - 6);
 
-      const topY = Math.max(mRect.y + mRect.height, nRect.y + nRect.height) - 2;
-      const botY = Math.min(mRect.y, nRect.y) + 2;
-      const availH = Math.max(20, topY - botY);
+      const topY = Math.max((mRect.y || 0) + (mRect.height || 0), (nRect.y || 0) + (nRect.height || 0)) - 2;
+      const botY = Math.min(mRect.y || 0, nRect.y || 0) + 2;
+      const availH = Math.max(16, topY - botY);
 
       const count = Math.min(mengenZeilen.length, namenZeilen.length);
-      if (count === 0) return;
+      if (count === 0) return false;
 
-      let chosenSz = 6;
-      let rowPlans = [];
+      const startMax = Math.max(mDa.size, nDa.size, 9);
+      const minFont = 5.5;
+      let chosenSz = minFont;
+      let plans = [];
 
-      for (let sz = 9.5; sz >= 6; sz -= 0.5) {
+      for (let sz = startMax; sz >= minFont; sz -= 0.5) {
         const lineH = sz * 1.24;
         const rowGap = Math.max(1.5, sz * 0.25);
         let totalH = 0;
-        const plans = [];
+        const candidatePlans = [];
 
         for (let idx = 0; idx < count; idx++) {
           const mLines = umbrecheZeilen(fontBold, mengenZeilen[idx] || "", mW, sz);
           const nLines = umbrecheZeilen(fontRegular, namenZeilen[idx] || "", nW, sz);
           const linesNeeded = Math.max(1, mLines.length, nLines.length);
-          const itemH = linesNeeded * lineH + rowGap;
-          totalH += itemH;
-          plans.push({ mLines, nLines, linesNeeded });
+          totalH += linesNeeded * lineH + rowGap;
+          candidatePlans.push({ mLines, nLines, linesNeeded });
         }
 
-        if (totalH <= availH || sz === 6) {
+        if (totalH <= availH || sz <= minFont) {
           chosenSz = sz;
-          rowPlans = plans;
+          plans = candidatePlans;
           break;
         }
       }
@@ -2298,26 +2343,28 @@
       const rowGap = Math.max(1.5, chosenSz * 0.25);
       let curY = topY - chosenSz;
 
-      for (let idx = 0; idx < rowPlans.length; idx++) {
-        const { mLines, nLines, linesNeeded } = rowPlans[idx];
+      for (let idx = 0; idx < plans.length; idx++) {
+        const { mLines, nLines, linesNeeded } = plans[idx];
         if (curY < botY) break;
 
         for (let l = 0; l < mLines.length; l++) {
           const ly = curY - l * lineH;
           if (ly >= botY) {
-            drawSafeText(page, mLines[l], mX, ly, chosenSz, fontBold, rgb(0, 0, 0));
+            drawTextSafe(page, mLines[l], mX, ly, chosenSz, fontBold, mDa.color);
           }
         }
 
         for (let l = 0; l < nLines.length; l++) {
           const ly = curY - l * lineH;
           if (ly >= botY) {
-            drawSafeText(page, nLines[l], nX, ly, chosenSz, fontRegular, rgb(0, 0, 0));
+            drawTextSafe(page, nLines[l], nX, ly, chosenSz, fontRegular, nDa.color);
           }
         }
 
         curY -= linesNeeded * lineH + rowGap;
       }
+
+      return true;
     }
 
     window.erstelleRezeptVorlagePdf = async (id) => {
@@ -2338,6 +2385,7 @@
         const kandidaten = erstelleRezeptVorlagenPfade(postenName);
 
         let pdfBytes = null;
+        let usedPath = "";
         for (const pfad of kandidaten) {
           try {
             const resp = await fetch(pfad, { cache: "no-store" });
@@ -2345,11 +2393,12 @@
               const buf = await resp.arrayBuffer();
               if (buf && buf.byteLength > 100) {
                 pdfBytes = buf;
+                usedPath = pfad;
                 break;
               }
             }
           } catch (_) {
-            // Weiter mit Fallback
+            // Weiter mit nächstem Pfad
           }
         }
 
@@ -2368,8 +2417,12 @@
         const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
         const form = pdfDoc.getForm();
-        const pages = pdfDoc.getPages();
-        const page = pages[0];
+        const page = pdfDoc.getPages()[0];
+
+        const existingFields = form.getFields().map((f) => f.getName());
+        if (!existingFields.length) {
+          throw new Error(`Vorlage "${usedPath}" enthält keine AcroForm-Felder.`);
+        }
 
         const titelText = t(r.titel);
         const anleitungText = htmlZuPlainText(r.a);
@@ -2407,50 +2460,118 @@
           });
         }
 
-        const fieldMap = [
-          { names: ["Titel"], val: titelText, maxF: 18, minF: 11, align: "left", col: rgb(0.06, 0.11, 0.24), bold: true },
-          { names: ["Posten"], val: postenName, maxF: 12, minF: 8, align: "right", col: null, bold: true },
-          { names: ["Faktor"], val: faktorText, maxF: 10, minF: 7.5, align: "left", col: rgb(0, 0, 0), bold: true },
-          { names: ["Anleitung"], val: anleitungText, maxF: 9.5, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false },
-          { names: ["Bemerkungen"], val: bemerkungText, maxF: 9, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false }
-        ];
+        const safeGetField = (fname) => {
+          try {
+            return form.getTextField(fname);
+          } catch (_) {
+            return null;
+          }
+        };
 
-        for (const fm of fieldMap) {
-          for (const fname of fm.names) {
-            try {
-              const tf = form.getTextField(fname);
-              if (tf) {
-                zeichneTextInFeldRect(page, fontRegular, fontBold, tf, fm.val, fm.maxF, fm.minF, fm.align, fm.col, fm.bold);
-                try { tf.setText(""); } catch (_) {}
-                break;
-              }
-            } catch (_) {}
+        const titelField = safeGetField("Titel");
+        if (titelField) {
+          zeichneInFeldRect(page, fontRegular, fontBold, titelField, titelText, {
+            useTemplateSize: true,
+            minFont: 11,
+            bold: true,
+            overrideColor: rgb(0.06, 0.11, 0.24),
+            centerVerticalSingleLine: true
+          });
+          try { titelField.setText(""); } catch (_) {}
+        }
+
+        const postenField = safeGetField("Posten");
+        if (postenField) {
+          zeichneInFeldRect(page, fontRegular, fontBold, postenField, postenName, {
+            useTemplateSize: true,
+            useTemplateColor: true,
+            respectQuadding: true,
+            minFont: 7.5,
+            bold: true,
+            centerVerticalSingleLine: true
+          });
+          try { postenField.setText(""); } catch (_) {}
+        }
+
+        const faktorField = safeGetField("Faktor");
+        if (faktorField) {
+          if (faktorText) {
+            zeichneInFeldRect(page, fontRegular, fontBold, faktorField, faktorText, {
+              useTemplateSize: true,
+              useTemplateColor: true,
+              minFont: 7,
+              bold: true,
+              centerVerticalSingleLine: true
+            });
+          }
+          try { faktorField.setText(""); } catch (_) {}
+        }
+
+        const mengenField = safeGetField("Zutaten_Mengen");
+        const namenField = safeGetField("Zutaten_Namen");
+        if (mengenField && namenField) {
+          zeichneZutatenInFelder(page, fontRegular, fontBold, mengenField, namenField, mengenZeilen, namenZeilen);
+          try { mengenField.setText(""); } catch (_) {}
+          try { namenField.setText(""); } catch (_) {}
+        } else {
+          if (mengenField) {
+            zeichneInFeldRect(page, fontRegular, fontBold, mengenField, mengenZeilen.join("\n"), {
+              useTemplateSize: true,
+              useTemplateColor: true,
+              minFont: 5.5,
+              bold: true
+            });
+            try { mengenField.setText(""); } catch (_) {}
+          }
+          if (namenField) {
+            zeichneInFeldRect(page, fontRegular, fontBold, namenField, namenZeilen.join("\n"), {
+              useTemplateSize: true,
+              useTemplateColor: true,
+              minFont: 5.5,
+              bold: false
+            });
+            try { namenField.setText(""); } catch (_) {}
           }
         }
 
-        let mengenTf = null;
-        let namenTf = null;
-        try { mengenTf = form.getTextField("Zutaten_Mengen"); } catch (_) {}
-        try { namenTf = form.getTextField("Zutaten_Namen"); } catch (_) {}
+        const anleitungField = safeGetField("Anleitung");
+        if (anleitungField) {
+          zeichneInFeldRect(page, fontRegular, fontBold, anleitungField, anleitungText, {
+            useTemplateSize: true,
+            useTemplateColor: true,
+            minFont: 5.5,
+            bold: false
+          });
+          try { anleitungField.setText(""); } catch (_) {}
+        }
 
-        if (mengenTf && namenTf) {
-          zeichneZutatenSynchron(page, fontRegular, fontBold, mengenTf, namenTf, mengenZeilen, namenZeilen);
-          try { mengenTf.setText(""); } catch (_) {}
-          try { namenTf.setText(""); } catch (_) {}
-        } else {
-          if (mengenTf) {
-            zeichneTextInFeldRect(page, fontRegular, fontBold, mengenTf, mengenZeilen.join("\n"), 9.5, 6, "left", rgb(0, 0, 0), true);
-            try { mengenTf.setText(""); } catch (_) {}
-          }
-          if (namenTf) {
-            zeichneTextInFeldRect(page, fontRegular, fontBold, namenTf, namenZeilen.join("\n"), 9.5, 6, "left", rgb(0, 0, 0), false);
-            try { namenTf.setText(""); } catch (_) {}
-          }
+        const bemerkungField = safeGetField("Bemerkungen");
+        if (bemerkungField) {
+          zeichneInFeldRect(page, fontRegular, fontBold, bemerkungField, bemerkungText, {
+            useTemplateSize: true,
+            useTemplateColor: true,
+            minFont: 5.5,
+            bold: false
+          });
+          try { bemerkungField.setText(""); } catch (_) {}
+        }
+
+        if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
+          form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
         }
 
         try {
           form.flatten();
-        } catch (_) {}
+        } catch (flattenErr) {
+          for (const f of form.getFields()) {
+            try {
+              const widgets = f.acroField.getWidgets();
+              for (const w of widgets) {
+                page.node.removeAnnot(w.ref);
+              }
+            } catch (_) {}
+          }
+        }
 
         const outBytes = await pdfDoc.save();
         const blob = new Blob([outBytes], { type: "application/pdf" });
@@ -2465,7 +2586,11 @@
         document.body.removeChild(link);
         setTimeout(() => URL.revokeObjectURL(url), 5000);
       } catch (err) {
-        alert("Vorlage-PDF Fehler: " + err.message);
+        alert(
+          `Vorlage-PDF Fehler: ${err.message}\n` +
+          `Posten: ${String(r.posten || "-")}\n` +
+          `Geprüfte Pfade: ${erstelleRezeptVorlagenPfade(String(r.posten || "")).join(", ")}`
+        );
       }
     };
 
