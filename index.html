@@ -2112,6 +2112,63 @@
       return fallbackRgb;
     }
 
+    function umbrecheZeilen(font, text, innerW, sz) {
+      const rawLines = String(text || "").split(/\r?\n/);
+      const out = [];
+      for (const rawLine of rawLines) {
+        if (rawLine.trim() === "") {
+          out.push("");
+          continue;
+        }
+        const words = rawLine.split(/\s+/);
+        let current = "";
+        for (const word of words) {
+          const test = current ? `${current} ${word}` : word;
+          let testWidth = 0;
+          try {
+            testWidth = font.widthOfTextAtSize(test, sz);
+          } catch (_) {
+            testWidth = test.length * sz * 0.52;
+          }
+          if (testWidth <= innerW || !current) {
+            if (testWidth > innerW) {
+              let chunk = "";
+              for (const ch of test) {
+                const chTest = chunk + ch;
+                let cw = 0;
+                try { cw = font.widthOfTextAtSize(chTest, sz); } catch (_) { cw = chTest.length * sz * 0.52; }
+                if (cw <= innerW || !chunk) {
+                  chunk = chTest;
+                } else {
+                  out.push(chunk);
+                  chunk = ch;
+                }
+              }
+              current = chunk;
+            } else {
+              current = test;
+            }
+          } else {
+            out.push(current);
+            current = word;
+          }
+        }
+        if (current !== "") {
+          out.push(current);
+        }
+      }
+      return out;
+    }
+
+    function drawSafeText(page, text, x, y, size, font, color) {
+      try {
+        page.drawText(text, { x, y, size, font, color });
+      } catch (_) {
+        const safeText = String(text || "").replace(/[^\x20-\x7E\u00C0-\u00FF]/g, "?");
+        page.drawText(safeText, { x, y, size, font, color });
+      }
+    }
+
     function zeichneTextInFeldRect(page, fontRegular, fontBold, field, text, maxFont = 10, minFont = 5.5, align = "left", defaultColor = null, useBold = false) {
       const { rgb } = PDFLib;
       const str = String(text || "").trim();
@@ -2145,58 +2202,13 @@
       const innerW = Math.max(10, w - 2 * padX);
       const innerH = Math.max(6, h - 2 * padY);
 
-      const rawLines = str.split(/\r?\n/);
       let chosenSize = minFont;
       let wrappedLines = [];
 
       for (let sz = maxFont; sz >= minFont; sz -= 0.5) {
         const lineHeight = sz * 1.24;
         const maxLines = Math.max(1, Math.floor(innerH / lineHeight));
-        const lines = [];
-
-        for (const rawLine of rawLines) {
-          if (rawLine.trim() === "") {
-            lines.push("");
-            continue;
-          }
-          const words = rawLine.split(/\s+/);
-          let current = "";
-          for (const word of words) {
-            const test = current ? `${current} ${word}` : word;
-            let testWidth = 0;
-            try {
-              testWidth = font.widthOfTextAtSize(test, sz);
-            } catch (_) {
-              testWidth = test.length * sz * 0.52;
-            }
-
-            if (testWidth <= innerW || !current) {
-              if (testWidth > innerW) {
-                let chunk = "";
-                for (const ch of test) {
-                  const chTest = chunk + ch;
-                  let cw = 0;
-                  try { cw = font.widthOfTextAtSize(chTest, sz); } catch (_) { cw = chTest.length * sz * 0.52; }
-                  if (cw <= innerW || !chunk) {
-                    chunk = chTest;
-                  } else {
-                    lines.push(chunk);
-                    chunk = ch;
-                  }
-                }
-                current = chunk;
-              } else {
-                current = test;
-              }
-            } else {
-              lines.push(current);
-              current = word;
-            }
-          }
-          if (current !== "") {
-            lines.push(current);
-          }
-        }
+        const lines = umbrecheZeilen(font, str, innerW, sz);
 
         if (lines.length <= maxLines || sz === minFont) {
           chosenSize = sz;
@@ -2206,7 +2218,7 @@
       }
 
       const lineHeight = chosenSize * 1.24;
-      const isSingleLine = maxFont <= 12 && !str.includes("\n") && wrappedLines.length === 1;
+      const isSingleLine = maxFont <= 13 && !str.includes("\n") && wrappedLines.length === 1;
       let startY = isSingleLine
         ? y + (h - chosenSize) / 2 + 1
         : y + h - padY - chosenSize;
@@ -2230,24 +2242,81 @@
           drawX = x + (w - lineW) / 2;
         }
 
-        try {
-          page.drawText(lineText, {
-            x: Math.max(x + 1, drawX),
-            y: lineY,
-            size: chosenSize,
-            font,
-            color
-          });
-        } catch (_) {
-          const safeText = lineText.replace(/[^\x20-\x7E\u00C0-\u00FF]/g, "?");
-          page.drawText(safeText, {
-            x: Math.max(x + 1, drawX),
-            y: lineY,
-            size: chosenSize,
-            font,
-            color
-          });
+        drawSafeText(page, lineText, Math.max(x + 1, drawX), lineY, chosenSize, font, color);
+      }
+    }
+
+    function zeichneZutatenSynchron(page, fontRegular, fontBold, mengenField, namenField, mengenZeilen, namenZeilen) {
+      const { rgb } = PDFLib;
+      if (!mengenField || !namenField || !Array.isArray(mengenZeilen) || !Array.isArray(namenZeilen)) return;
+
+      const mWidgets = mengenField.acroField.getWidgets();
+      const nWidgets = namenField.acroField.getWidgets();
+      if (!mWidgets || !mWidgets.length || !nWidgets || !nWidgets.length) return;
+
+      const mRect = mWidgets[0].getRectangle();
+      const nRect = nWidgets[0].getRectangle();
+
+      const mX = (mRect.x || 85) + 3;
+      const mW = Math.max(10, (mRect.width || 70) - 6);
+      const nX = (nRect.x || 158) + 3;
+      const nW = Math.max(10, (nRect.width || 144) - 6);
+
+      const topY = Math.max(mRect.y + mRect.height, nRect.y + nRect.height) - 2;
+      const botY = Math.min(mRect.y, nRect.y) + 2;
+      const availH = Math.max(20, topY - botY);
+
+      const count = Math.min(mengenZeilen.length, namenZeilen.length);
+      if (count === 0) return;
+
+      let chosenSz = 6;
+      let rowPlans = [];
+
+      for (let sz = 9.5; sz >= 6; sz -= 0.5) {
+        const lineH = sz * 1.24;
+        const rowGap = Math.max(1.5, sz * 0.25);
+        let totalH = 0;
+        const plans = [];
+
+        for (let idx = 0; idx < count; idx++) {
+          const mLines = umbrecheZeilen(fontBold, mengenZeilen[idx] || "", mW, sz);
+          const nLines = umbrecheZeilen(fontRegular, namenZeilen[idx] || "", nW, sz);
+          const linesNeeded = Math.max(1, mLines.length, nLines.length);
+          const itemH = linesNeeded * lineH + rowGap;
+          totalH += itemH;
+          plans.push({ mLines, nLines, linesNeeded });
         }
+
+        if (totalH <= availH || sz === 6) {
+          chosenSz = sz;
+          rowPlans = plans;
+          break;
+        }
+      }
+
+      const lineH = chosenSz * 1.24;
+      const rowGap = Math.max(1.5, chosenSz * 0.25);
+      let curY = topY - chosenSz;
+
+      for (let idx = 0; idx < rowPlans.length; idx++) {
+        const { mLines, nLines, linesNeeded } = rowPlans[idx];
+        if (curY < botY) break;
+
+        for (let l = 0; l < mLines.length; l++) {
+          const ly = curY - l * lineH;
+          if (ly >= botY) {
+            drawSafeText(page, mLines[l], mX, ly, chosenSz, fontBold, rgb(0, 0, 0));
+          }
+        }
+
+        for (let l = 0; l < nLines.length; l++) {
+          const ly = curY - l * lineH;
+          if (ly >= botY) {
+            drawSafeText(page, nLines[l], nX, ly, chosenSz, fontRegular, rgb(0, 0, 0));
+          }
+        }
+
+        curY -= linesNeeded * lineH + rowGap;
       }
     }
 
@@ -2305,7 +2374,8 @@
         const titelText = t(r.titel);
         const anleitungText = htmlZuPlainText(r.a);
         const bemerkungText = htmlZuPlainText(r.bemerkung || r.bemerkungen || r.hinweis || "");
-        const faktorText = faktor.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+        const faktorStr = faktor.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+        const faktorText = faktorStr !== "1" ? `Faktor: ${faktorStr}` : "";
 
         const mengenZeilen = [];
         const namenZeilen = [];
@@ -2341,8 +2411,6 @@
           { names: ["Titel"], val: titelText, maxF: 18, minF: 11, align: "left", col: rgb(0.06, 0.11, 0.24), bold: true },
           { names: ["Posten"], val: postenName, maxF: 12, minF: 8, align: "right", col: null, bold: true },
           { names: ["Faktor"], val: faktorText, maxF: 10, minF: 7.5, align: "left", col: rgb(0, 0, 0), bold: true },
-          { names: ["Zutaten_Mengen"], val: mengenZeilen.join("\n"), maxF: 9.5, minF: 6, align: "left", col: rgb(0, 0, 0), bold: true },
-          { names: ["Zutaten_Namen"], val: namenZeilen.join("\n"), maxF: 9.5, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false },
           { names: ["Anleitung"], val: anleitungText, maxF: 9.5, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false },
           { names: ["Bemerkungen"], val: bemerkungText, maxF: 9, minF: 6, align: "left", col: rgb(0, 0, 0), bold: false }
         ];
@@ -2357,6 +2425,26 @@
                 break;
               }
             } catch (_) {}
+          }
+        }
+
+        let mengenTf = null;
+        let namenTf = null;
+        try { mengenTf = form.getTextField("Zutaten_Mengen"); } catch (_) {}
+        try { namenTf = form.getTextField("Zutaten_Namen"); } catch (_) {}
+
+        if (mengenTf && namenTf) {
+          zeichneZutatenSynchron(page, fontRegular, fontBold, mengenTf, namenTf, mengenZeilen, namenZeilen);
+          try { mengenTf.setText(""); } catch (_) {}
+          try { namenTf.setText(""); } catch (_) {}
+        } else {
+          if (mengenTf) {
+            zeichneTextInFeldRect(page, fontRegular, fontBold, mengenTf, mengenZeilen.join("\n"), 9.5, 6, "left", rgb(0, 0, 0), true);
+            try { mengenTf.setText(""); } catch (_) {}
+          }
+          if (namenTf) {
+            zeichneTextInFeldRect(page, fontRegular, fontBold, namenTf, namenZeilen.join("\n"), 9.5, 6, "left", rgb(0, 0, 0), false);
+            try { namenTf.setText(""); } catch (_) {}
           }
         }
 
