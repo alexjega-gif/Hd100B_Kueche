@@ -1819,243 +1819,209 @@
       }
     };
 
-   window.erstelleFunctionSheetPdf = async (daten, isBlanko = false) => {
-  try {
-    if (!window.PDFLib) {
-      throw new Error("PDF-Lib nicht geladen.");
-    }
-    const { PDFDocument, StandardFonts, rgb } = PDFLib;
-    const kw = isBlanko ? "" : String(daten.kw || "").trim();
-    const tageDaten = daten.tage || {};
+   window.erstelleFunctionSheetPdf = async (daten = {}, isBlanko = false) => {
+      try {
+        if (!window.PDFLib) {
+          throw new Error("PDF-Lib nicht geladen.");
+        }
 
-    const pdfDoc = await PDFDocument.create();
-    pdfDoc.setTitle(isBlanko ? "Function Sheet Blanko" : `Function Sheet KW ${kw || "XX"}`);
+        const { PDFDocument, StandardFonts, rgb } = PDFLib;
+        const kw = isBlanko ? "" : String(daten.kw || "").trim();
+        const tageDaten = (daten && daten.tage) ? daten.tage : {};
 
-    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const form = pdfDoc.getForm();
+        const vorlagenPfade = [
+          "vorlagen/function_sheet/function_sheet.pdf",
+          "docs/function_sheet/function_sheet.pdf",
+          "Funktion_Sheet_26_11_2026_ausfuellbar-1.pdf",
+          "function_sheet.pdf"
+        ];
 
-    const breite = 595.28;
-    const hoehe = 841.89;
-    const randX = 24;
-    const randTop = 30;
-    const randBottom = 26;
-    const nutzBreite = breite - 2 * randX;
+        let pdfBytes = null;
+        let usedPath = "";
+        for (const pfad of vorlagenPfade) {
+          try {
+            const resp = await fetch(pfad, { cache: "no-store" });
+            if (resp.ok) {
+              const buf = await resp.arrayBuffer();
+              if (buf && buf.byteLength > 100) {
+                pdfBytes = buf;
+                usedPath = pfad;
+                break;
+              }
+            }
+          } catch (_) {}
+        }
 
-    const goldFarbe = rgb(0.23, 0.51, 0.96);
-    const dunkelFill = rgb(0.06, 0.11, 0.24);
-    const hellZeile = rgb(0.97, 0.98, 1);
-    const weiss = rgb(1, 1, 1);
-    const randGrau = rgb(0.75, 0.78, 0.85);
+        if (!pdfBytes) {
+          throw new Error(
+            `Vorlage nicht gefunden (${vorlagenPfade.join(", ")}).`
+          );
+        }
 
-    const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-    const zeilenProTag = 4;
-    const maxProSeiteLinks = zeilenProTag;
-    const maxProSeiteGesamt = zeilenProTag * 2;
+        const pdfDoc = await PDFDocument.load(pdfBytes);
+        pdfDoc.setTitle(isBlanko ? "Function Sheet Blanko" : `Function Sheet KW ${kw || "XX"}`);
 
-    let fieldCounter = 0;
-    const nextFieldName = (base) => `${base}_${++fieldCounter}`;
+        const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+        const form = pdfDoc.getForm();
+        const page = pdfDoc.getPages()[0];
 
-    function zeichneBlatt(seitenTitel, tagesListe, startIndexProTag) {
-      const page = pdfDoc.addPage([breite, hoehe]);
-      const kopfHoehe = 34;
-      const abstandNachKopf = 10;
-      const yKopfOben = hoehe - randTop;
-      const yKopfUnten = yKopfOben - kopfHoehe;
+        const safeGetField = (fname) => {
+          try {
+            return form.getTextField(fname);
+          } catch (_) {
+            return null;
+          }
+        };
 
-      page.drawRectangle({
-        x: randX,
-        y: yKopfUnten,
-        width: nutzBreite,
-        height: kopfHoehe,
-        color: dunkelFill,
-        borderColor: goldFarbe,
-        borderWidth: 1.2
-      });
+        const setCleanField = (field, value, fontSize = 10, bold = false) => {
+          if (!field) return;
+          const cleanVal = sanitizeWinAnsi(value || "").trim();
+          try {
+            field.setText(cleanVal);
+            if (typeof field.setFontSize === "function") {
+              field.setFontSize(fontSize);
+            }
+          } catch (_) {}
 
-      page.drawText(seitenTitel, {
-        x: randX + 12,
-        y: yKopfUnten + 11,
-        size: 12.5,
-        font: fontBold,
-        color: weiss
-      });
+          const widgets = field.acroField.getWidgets();
+          if (widgets && widgets.length > 0 && cleanVal) {
+            const rect = widgets[0].getRectangle();
+            const daStr = getFieldDaString(field);
+            const parsedDa = parseDefaultAppearance(daStr, rgb(0, 0, 0), fontSize);
+            const align = getFieldAlignment(field, "left");
+            const font = bold ? fontBold : fontRegular;
+            const sz = Math.min(parsedDa.size || fontSize, fontSize);
+            const x = (rect.x || 0) + 2;
+            const y = (rect.y || 0) + Math.max(2, ((rect.height || 14) - sz) / 2);
+            const w = rect.width || 40;
 
-      const verfuegbareHoehe = (yKopfUnten - abstandNachKopf) - randBottom;
-      const blockHoehe = verfuegbareHoehe / tagesListe.length;
-      const tagesKopfH = 17;
-      const zeilenHoehe = (blockHoehe - tagesKopfH) / zeilenProTag;
+            let textW = 0;
+            try { textW = font.widthOfTextAtSize(cleanVal, sz); } catch (_) { textW = cleanVal.length * sz * 0.5; }
 
-      let yAktuell = yKopfUnten - abstandNachKopf;
+            let drawX = x;
+            if (align === "right") drawX = (rect.x || 0) + w - 2 - textW;
+            else if (align === "center") drawX = (rect.x || 0) + (w - textW) / 2;
 
-      for (let tIdx = 0; tIdx < tagesListe.length; tIdx++) {
-        const { tag, datumText, eintraege } = tagesListe[tIdx];
-        const sliceStart = startIndexProTag;
-        const pageEintraege = isBlanko ? [] : eintraege.slice(sliceStart, sliceStart + maxProSeiteGesamt);
-        const brauchtRechts = isBlanko || eintraege.length > sliceStart + maxProSeiteLinks;
+            drawTextSafe(page, cleanVal, Math.max((rect.x || 0) + 1, drawX), y, sz, font, parsedDa.color);
+          }
+        };
 
-        page.drawRectangle({
-          x: randX,
-          y: yAktuell - tagesKopfH,
-          width: nutzBreite,
-          height: tagesKopfH,
-          color: dunkelFill,
-          borderColor: randGrau,
-          borderWidth: 0.75
-        });
+        const setSplitInfoField = (field, eventVal, infoVal, fontSize = 9.5) => {
+          if (!field) return;
+          const ev = sanitizeWinAnsi(eventVal || "").trim();
+          const inf = sanitizeWinAnsi(infoVal || "").trim();
+          const combined = (ev && inf) ? `${ev} – ${inf}` : (ev || inf);
 
-        const tagLabel = datumText ? `${tag} (${datumText})` : tag;
-        page.drawText(tagLabel, {
-          x: randX + 8,
-          y: yAktuell - 12,
-          size: 9,
-          font: fontBold,
-          color: weiss
-        });
+          try {
+            field.setText(combined);
+            if (typeof field.setFontSize === "function") {
+              field.setFontSize(fontSize);
+            }
+          } catch (_) {}
 
-        const spaltenAbstand = 10;
-        const linkeBreite = brauchtRechts ? (nutzBreite - spaltenAbstand) / 2 : nutzBreite;
-        const rechteX = randX + linkeBreite + spaltenAbstand;
-        const rechteBreite = brauchtRechts ? (nutzBreite - spaltenAbstand) / 2 : 0;
+          const widgets = field.acroField.getWidgets();
+          if (widgets && widgets.length > 0 && combined) {
+            const rect = widgets[0].getRectangle();
+            const daStr = getFieldDaString(field);
+            const parsedDa = parseDefaultAppearance(daStr, rgb(0, 0, 0), fontSize);
+            const sz = Math.min(parsedDa.size || fontSize, fontSize);
+            const rx = rect.x || 0;
+            const ry = (rect.y || 0) + Math.max(2, ((rect.height || 14) - sz) / 2);
+            const rw = rect.width || 300;
 
-        for (let zIdx = 0; zIdx < zeilenProTag; zIdx++) {
-          const zeileYTop = yAktuell - tagesKopfH - zIdx * zeilenHoehe;
-          const zeileYUnten = zeileYTop - zeilenHoehe;
-          const bgCol = zIdx % 2 === 0 ? weiss : hellZeile;
+            if (ev && inf) {
+              const splitX = rx + rw * 0.44;
+              drawTextSafe(page, ev, rx + 2, ry, sz, fontBold, parsedDa.color);
+              drawTextSafe(page, inf, splitX + 4, ry, sz, fontRegular, parsedDa.color);
+            } else {
+              drawTextSafe(page, combined, rx + 2, ry, sz, ev ? fontBold : fontRegular, parsedDa.color);
+            }
+          }
+        };
 
-          const linksEintrag = pageEintraege[zIdx] || {};
-          const rechtsEintrag = brauchtRechts ? (pageEintraege[zIdx + maxProSeiteLinks] || {}) : null;
+        setCleanField(safeGetField("KW"), isBlanko ? "" : kw, 11, true);
 
-          zeichneEintragZeile(page, form, fontRegular, {
-            x: randX,
-            breite: linkeBreite,
-            yTop: zeileYTop,
-            yUnten: zeileYUnten,
-            bgCol,
-            randGrau,
-            tag,
-            seiteTag: `L_Z${zIdx + 1}`,
-            eintrag: linksEintrag,
-            compact: brauchtRechts
-          });
+        const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+        const zeilenCount = 7;
 
-          if (brauchtRechts) {
-            zeichneEintragZeile(page, form, fontRegular, {
-              x: rechteX,
-              breite: rechteBreite,
-              yTop: zeileYTop,
-              yUnten: zeileYUnten,
-              bgCol,
-              randGrau,
-              tag,
-              seiteTag: `R_Z${zIdx + 1}`,
-              eintrag: rechtsEintrag,
-              compact: true
+        for (const tag of tage) {
+          const tagObj = tageDaten[tag] || {};
+          const datumVal = isBlanko ? "" : String(tagObj.datum || "").trim();
+          const rawEintraege = isBlanko
+            ? []
+            : (Array.isArray(tagObj.eintraege) ? tagObj.eintraege.slice(0, 8) : []);
+
+          const zeilenEintraege = [];
+          if (rawEintraege.length <= zeilenCount) {
+            for (let i = 0; i < zeilenCount; i++) {
+              zeilenEintraege.push(rawEintraege[i] || null);
+            }
+          } else {
+            for (let i = 0; i < zeilenCount - 1; i++) {
+              zeilenEintraege.push(rawEintraege[i] || null);
+            }
+            const e7 = rawEintraege[6] || {};
+            const e8 = rawEintraege[7] || {};
+            const ev7 = [e7.event || e7.titel || "", e7.zeit ? `(${e7.zeit})` : "", (e7.anzahl ?? e7.pax) ? `[${e7.anzahl ?? e7.pax}]` : ""].filter(Boolean).join(" ");
+            const ev8 = [e8.event || e8.titel || "", e8.zeit ? `(${e8.zeit})` : "", (e8.anzahl ?? e8.pax) ? `[${e8.anzahl ?? e8.pax}]` : ""].filter(Boolean).join(" ");
+            const inf78 = [e7.info || "", e8.info ? `| ${e8.info}` : ""].filter(Boolean).join(" ");
+            zeilenEintraege.push({
+              zeit: e7.zeit || e8.zeit || "",
+              anzahl: ((parseFloat(String(e7.anzahl ?? e7.pax ?? 0).replace(",", ".")) || 0) + (parseFloat(String(e8.anzahl ?? e8.pax ?? 0).replace(",", ".")) || 0)) || (e7.anzahl ?? e7.pax ?? ""),
+              event: [ev7, ev8].filter(Boolean).join(" / "),
+              info: inf78
             });
+          }
+
+          if (!isBlanko && datumVal) {
+            setCleanField(safeGetField(`${tag}_Datum`), datumVal, 9, true);
+          }
+
+          for (let z = 1; z <= zeilenCount; z++) {
+            const eintrag = zeilenEintraege[z - 1];
+            const uhrzeitStr = (!isBlanko && eintrag) ? String(eintrag.zeit || "").trim() : "";
+            const anzahlStr = (!isBlanko && eintrag) ? String(eintrag.anzahl ?? eintrag.pax ?? "").trim() : "";
+            const eventStr = (!isBlanko && eintrag) ? String(eintrag.event || eintrag.titel || "").trim() : "";
+            const infoStr = (!isBlanko && eintrag) ? String(eintrag.info || "").trim() : "";
+
+            setCleanField(safeGetField(`${tag}_Zeile${z}_Uhrzeit`), uhrzeitStr, 9.5, false);
+            setCleanField(safeGetField(`${tag}_Zeile${z}_Anzahl`), anzahlStr, 9.5, true);
+            setSplitInfoField(safeGetField(`${tag}_Zeile${z}_Info`), eventStr, infoStr, 9.5);
           }
         }
 
-        yAktuell -= blockHoehe;
+        try {
+          form.updateFieldAppearances(fontRegular);
+        } catch (_) {}
+
+        try {
+          if (form.acroForm && form.acroForm.dict && typeof form.acroForm.dict.delete === "function") {
+            form.acroForm.dict.delete(PDFLib.PDFName.of("NeedAppearances"));
+          }
+        } catch (_) {}
+
+        const pdfBytesOut = await pdfDoc.save();
+        const blob = new Blob([pdfBytesOut], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+
+        const dateiName = isBlanko
+          ? "Function_Sheet_Blanko.pdf"
+          : `Function_Sheet_KW${kw || "XX"}.pdf`;
+
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = dateiName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        zeigeFsStatus(`Fertig: "${dateiName}" wurde aus "${usedPath}" erstellt.`, "ok");
+      } catch (err) {
+        zeigeFsStatus("PDF-Fehler: " + err.message, "err");
       }
-    }
-
-    function zeichneEintragZeile(page, form, fontRegular, cfg) {
-      const { x, breite: boxW, yTop, yUnten, bgCol, randGrau, tag, seiteTag, eintrag, compact } = cfg;
-      const zeilenH = yTop - yUnten;
-
-      page.drawRectangle({
-        x,
-        y: yUnten,
-        width: boxW,
-        height: zeilenH,
-        color: bgCol,
-        borderColor: randGrau,
-        borderWidth: 0.5
-      });
-
-      const wEvent = compact ? Math.round(boxW * 0.25) : 110;
-      const wZeit = compact ? Math.round(boxW * 0.14) : 68;
-      const wAnzahl = compact ? Math.round(boxW * 0.12) : 58;
-      const wInfo = Math.max(40, boxW - wEvent - wZeit - wAnzahl);
-
-      const xZeit = x + wEvent;
-      const xAnzahl = xZeit + wZeit;
-      const xInfo = xAnzahl + wAnzahl;
-
-      page.drawLine({ start: { x: xZeit, y: yUnten }, end: { x: xZeit, y: yTop }, thickness: 0.5, color: randGrau });
-      page.drawLine({ start: { x: xAnzahl, y: yUnten }, end: { x: xAnzahl, y: yTop }, thickness: 0.5, color: randGrau });
-      page.drawLine({ start: { x: xInfo, y: yUnten }, end: { x: xInfo, y: yTop }, thickness: 0.5, color: randGrau });
-
-      const padX = 2.5;
-      const padY = 1.5;
-      const feldH = Math.max(7, zeilenH - 2 * padY);
-      const feldFont = compact ? Math.min(7.5, Math.max(6.2, feldH - 2)) : Math.min(8.8, Math.max(7, feldH - 2));
-
-      const eventField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Event`));
-      eventField.setText(String(eintrag.event || eintrag.titel || ""));
-      eventField.addToPage(page, { x: x + padX, y: yUnten + padY, width: Math.max(10, wEvent - 2 * padX), height: feldH, borderWidth: 0 });
-      eventField.setFontSize(feldFont);
-
-      const zeitField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Zeit`));
-      zeitField.setText(String(eintrag.zeit || ""));
-      zeitField.addToPage(page, { x: xZeit + padX, y: yUnten + padY, width: Math.max(10, wZeit - 2 * padX), height: feldH, borderWidth: 0 });
-      zeitField.setFontSize(feldFont);
-
-      const anzahlField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Anzahl`));
-      anzahlField.setText(String(eintrag.anzahl || eintrag.pax || ""));
-      anzahlField.addToPage(page, { x: xAnzahl + padX, y: yUnten + padY, width: Math.max(10, wAnzahl - 2 * padX), height: feldH, borderWidth: 0 });
-      anzahlField.setFontSize(feldFont);
-
-      const infoField = form.createTextField(nextFieldName(`${tag}_${seiteTag}_Info`));
-      infoField.setText(String(eintrag.info || ""));
-      infoField.addToPage(page, { x: xInfo + padX, y: yUnten + padY, width: Math.max(10, wInfo - 2 * padX), height: feldH, borderWidth: 0 });
-      infoField.setFontSize(feldFont);
-    }
-
-    const aufbereiteteTage = tage.map((tag) => {
-      const eintragTag = tageDaten[tag] || {};
-      return {
-        tag,
-        datumText: isBlanko ? "" : String(eintragTag.datum || ""),
-        eintraege: isBlanko ? [] : (Array.isArray(eintragTag.eintraege) ? eintragTag.eintraege : [])
-      };
-    });
-
-    const hauptTitel = isBlanko
-      ? "FUNCTION SHEET – BLANKO"
-      : `FUNCTION SHEET – KW ${kw || "XX"}`;
-    zeichneBlatt(hauptTitel, aufbereiteteTage, 0);
-
-    const ueberlaufTage = isBlanko
-      ? []
-      : aufbereiteteTage.filter((t) => t.eintraege.length > maxProSeiteGesamt);
-
-    if (ueberlaufTage.length > 0) {
-      const folgeTitel = `FUNCTION SHEET – KW ${kw || "XX"} (FORTSETZUNG / BLATT 2)`;
-      zeichneBlatt(folgeTitel, ueberlaufTage, maxProSeiteGesamt);
-    }
-
-    form.updateFieldAppearances(fontRegular);
-
-    const pdfBytes = await pdfDoc.save();
-    const blob = new Blob([pdfBytes], { type: "application/pdf" });
-    const url = URL.createObjectURL(blob);
-
-    const dateiName = isBlanko ? "Function_Sheet_Blanko.pdf" : `Function_Sheet_KW${kw || "XX"}.pdf`;
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = dateiName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-    const zusatzInfo = ueberlaufTage.length > 0 ? " (inkl. 2. Seite für Überlauf)" : "";
-    zeigeFsStatus(`Fertig: "${dateiName}" wurde erstellt und heruntergeladen${zusatzInfo}.`, "ok");
-  } catch (err) {
-    zeigeFsStatus("PDF-Fehler: " + err.message, "err");
-  }
-};
+    };
 
 
     function erstelleRezeptVorlagenPfade(postenName) {
