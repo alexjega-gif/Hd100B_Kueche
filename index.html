@@ -979,8 +979,9 @@
       render();
     }
 
-    window.navigateTo = navigateTo;
+   window.navigateTo = navigateTo;
     window.openFunctionSheet = () => navigateTo("function-sheet");
+    window.openInventur = () => navigateTo("inventur");
     window.openOrders = () => navigateTo("orders");
     window.openRecipes = () => navigateTo("home");
     window.openMenu = () => navigateTo("menu");
@@ -989,7 +990,6 @@
       curDocCat = kat;
       navigateTo("doc-cat", { curDocCat: kat });
     };
-
     window.openP = (p) => {
       curP = p;
       navigateTo("list", { curP: p });
@@ -1026,7 +1026,7 @@
 
     function updateSidebarAndChrome(view) {
       const ui = TEXTS[currentLang] || TEXTS.de;
-      const isRecipeDetail = !["start", "function-sheet", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
+      const isRecipeDetail = !["start", "function-sheet", "inventur", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
       document.body.classList.toggle("no-sidebar", isRecipeDetail);
 
       const topLink = document.getElementById("side-menu-link");
@@ -1039,7 +1039,7 @@
         "nav-start": view === "start",
         "nav-recipes": ["home", "list"].includes(view) || isRecipeDetail,
         "nav-menu": view === "menu",
-        "nav-docs": ["docs", "doc-cat"].includes(view),
+        "nav-docs": ["docs", "doc-cat", "inventur"].includes(view),
         "nav-orders": view === "orders",
         "nav-fs": view === "function-sheet"
       };
@@ -1057,7 +1057,7 @@
       const footerBtn = document.getElementById("footer-note-btn");
       const backBtn = document.getElementById("footer-back-btn");
       const ui = TEXTS[currentLang] || TEXTS.de;
-      const isRecipeDetail = !["start", "function-sheet", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
+      const isRecipeDetail = !["start", "function-sheet", "inventur", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
 
       if (footerBtn) {
         if (isRecipeDetail) {
@@ -1333,6 +1333,51 @@
   `;
 }
 
+function renderInventurView(ui) {
+      return `
+        ${renderSubBar(currentLang === "de" ? "INVENTUR" : "INVENTORY", ui, true, false)}
+        <div class="panel">
+          <h2 class="panel-title">Blanko-Inventurliste</h2>
+          <p class="panel-sub">Leere Inventur-Vorlage als PDF generieren.</p>
+          <button type="button" class="btn btn-primary no-print" onclick="erstelleInventurPdf({}, true)">Blanko-PDF erstellen</button>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">Inventur aus JSON</h2>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <label for="invJsonFile" class="btn btn-primary">JSON-Datei öffnen</label>
+            <input type="file" id="invJsonFile" accept=".json,application/json" style="display:none;" onchange="handleInvFileUpload(event)" />
+          </div>
+          <textarea id="invJsonInput" rows="7" placeholder='{"bereich": "Trockenlager", "datum": "10.12.2026", "artikel": [{"artikel": "Olivenöl nativ", "menge": "6", "einheit": "L"}]}'></textarea>
+          <div class="no-print" style="margin-top:10px;">
+            <button type="button" class="btn" onclick="handleInvTextCreate()">PDF erstellen</button>
+          </div>
+          <div id="invStatusBox" class="status-box"></div>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">KI-Vorlage für Inventur-Fotos &amp; Ansage</h2>
+          <p class="panel-sub">
+            1. Fotografiere Regale/Bestände ab oder beschreibe sie kurz.<br>
+            2. Tippe auf <strong>„KI-Anweisung &amp; JSON-Vorlage kopieren“</strong>.<br>
+            3. Schicke Fotos/Text zusammen mit dem kopierten Prompt an eine KI und füge das fertige JSON oben ein.
+          </p>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" class="btn btn-primary" onclick="kopiereInvKiPrompt()">KI-Anweisung &amp; JSON-Vorlage kopieren</button>
+          </div>
+          <div id="inv-copy-status" class="status-box"></div>
+          <pre id="inv-ki-prompt-text" style="margin:0; padding:12px; border-radius:12px; background:rgba(6, 11, 25, 0.72); border:1px solid var(--glass-border); color:var(--text-muted); font-size:0.78rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow-y:auto;"></pre>
+        </div>
+      `;
+    }
+
+    function fuelleInvPromptBox() {
+      const box = document.getElementById("inv-ki-prompt-text");
+      if (box && typeof INV_KI_PROMPT === "string") {
+        box.textContent = INV_KI_PROMPT;
+      }
+    }
+
     function renderOrdersView(ui) {
       const cards = LIEFERANTEN_LISTE.map((item) => {
         const basePdfUrl = encodeURI(item.datei);
@@ -1397,6 +1442,16 @@
             </div>
           </div>
 
+          <div class="clean-card pink" onclick="openInventur()">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title">${currentLang === "de" ? "Inventur" : "Inventory"}</h2>
+                <p class="clean-card-sub" style="margin-top:3px;">${currentLang === "de" ? "Bestände als PDF oder aus KI-JSON erstellen" : "Create inventory PDF blank or from AI JSON"}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+
           <div class="clean-card teal" onclick="openOrders()">
             <div class="clean-card-row">
               <div>
@@ -1421,7 +1476,6 @@
         </div>
       `;
     }
-
     window.openMenuRecipe = (recipeRef) => {
       const refStr = String(recipeRef || "").trim();
       if (!refStr) return;
@@ -1583,8 +1637,10 @@
           if (typeof fuelleFsPromptBox === "function") {
             fuelleFsPromptBox();
           }
-          if (typeof fuelleFsPromptBox === "function") {
-            fuelleFsPromptBox();
+} else if (view === "inventur") {
+          app.innerHTML = renderInventurView(ui);
+          if (typeof fuelleInvPromptBox === "function") {
+            fuelleInvPromptBox();
           }
         } else if (view === "orders") {
           app.innerHTML = renderOrdersView(ui);
@@ -2072,6 +2128,148 @@
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
+window.erstelleInventurPdf = async (daten = {}, isBlanko = false) => {
+  try {
+    if (!window.PDFLib) {
+      throw new Error("PDF-Lib nicht geladen.");
+    }
+
+    const { PDFDocument, StandardFonts } = PDFLib;
+    const bereich = isBlanko ? "" : String(daten.bereich || daten.kategorie || "").trim();
+    const datum = isBlanko ? "" : String(daten.datum || "").trim();
+    const artikelListe = isBlanko
+      ? []
+      : (Array.isArray(daten.artikel)
+          ? daten.artikel
+          : (Array.isArray(daten.eintraege) ? daten.eintraege : []));
+
+    const vorlagenPfade = [
+      "docs/inventur/inventur.pdf",
+      "vorlagen/inventur/inventur.pdf",
+      "inventur.pdf"
+    ];
+
+    let vorlageBytes = null;
+    let usedPath = "";
+    for (const pfad of vorlagenPfade) {
+      try {
+        const resp = await fetch(pfad, { cache: "no-store" });
+        if (resp.ok) {
+          const buf = await resp.arrayBuffer();
+          if (buf && buf.byteLength > 100) {
+            vorlageBytes = buf;
+            usedPath = pfad;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!vorlageBytes) {
+      throw new Error(`Inventur-Vorlage nicht gefunden (${vorlagenPfade.join(", ")}).`);
+    }
+
+    const pdfDoc = await PDFDocument.load(vorlageBytes);
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+    const bloecke = ["B1", "B2", "B3", "B4"];
+    const zeilenProBlock = 27;
+    const kapazitaetProSeite = bloecke.length * zeilenProBlock; // 108 Zeilen pro Seite
+
+    const setFormText = (formObj, name, val) => {
+      try {
+        const tf = formObj.getTextField(name);
+        tf.setText(sanitizeWinAnsi(val || ""));
+      } catch (_) {}
+    };
+
+    const setKopfUndSpalten = (formObj, seitenIndex) => {
+      const titelVal = isBlanko
+        ? "Inventur"
+        : (seitenIndex === 0 ? "Inventur" : `Inventur (Seite ${seitenIndex + 1})`);
+      setFormText(formObj, "Kopf_Titel", titelVal);
+      setFormText(formObj, "Kopf_Datum", datum);
+      setFormText(formObj, "Kopf_Kategorie", bereich);
+      setFormText(formObj, "Kopf_Adresse", "Haus der 100 Biere, Ku'damm 100");
+
+      for (const b of bloecke) {
+        setFormText(formObj, `Kopfzeile_${b}_Artikel`, "Artikel");
+        setFormText(formObj, `Kopfzeile_${b}_Menge`, "Menge");
+        setFormText(formObj, `Kopfzeile_${b}_Einheit`, "Einheit");
+      }
+    };
+
+    const fuellenSeite = (docObj, seitenIndex, sliceStart) => {
+      const formObj = docObj.getForm();
+      setKopfUndSpalten(formObj, seitenIndex);
+
+      let idx = sliceStart;
+      for (const b of bloecke) {
+        for (let r = 1; r <= zeilenProBlock; r++) {
+          const rr = String(r).padStart(2, "0");
+          const item = (!isBlanko && idx < artikelListe.length) ? (artikelListe[idx] || {}) : {};
+          const artText = item.artikel ?? item.name ?? item.titel ?? "";
+          const mngText = item.menge ?? item.anzahl ?? "";
+          const enhText = item.einheit ?? item.einheit_l_cm ?? "";
+
+          setFormText(formObj, `Zelle_${b}_R${rr}_Artikel`, artText);
+          setFormText(formObj, `Zelle_${b}_R${rr}_Menge`, mngText);
+          setFormText(formObj, `Zelle_${b}_R${rr}_Einheit`, enhText);
+
+          idx++;
+        }
+      }
+
+      try {
+        formObj.updateFieldAppearances(fontRegular);
+      } catch (_) {}
+    };
+
+    const totalSeiten = isBlanko
+      ? 1
+      : Math.max(1, Math.ceil(artikelListe.length / kapazitaetProSeite));
+
+    fuellenSeite(pdfDoc, 0, 0);
+
+    for (let s = 1; s < totalSeiten; s++) {
+      const extraDoc = await PDFDocument.load(vorlageBytes);
+      fuellenSeite(extraDoc, s, s * kapazitaetProSeite);
+      const copiedPages = await pdfDoc.copyPages(extraDoc, extraDoc.getPageIndices());
+      for (const pg of copiedPages) {
+        pdfDoc.addPage(pg);
+      }
+    }
+
+    const outBytes = await pdfDoc.save();
+    const blob = new Blob([outBytes], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+
+    const safeBereich = bereich
+      ? "_" + bereich.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g, "_")
+      : "";
+    const dateiName = isBlanko
+      ? "Inventur_Blanko.pdf"
+      : `Inventur${safeBereich}${datum ? "_" + datum.replace(/[^0-9A-Za-z._-]+/g, "-") : ""}.pdf`;
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = dateiName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    if (typeof zeigeInvStatus === "function") {
+      zeigeInvStatus(`Fertig: "${dateiName}" wurde aus "${usedPath}" erstellt.`, "ok");
+    }
+  } catch (err) {
+    if (typeof zeigeInvStatus === "function") {
+      zeigeInvStatus("PDF-Fehler: " + err.message, "err");
+    } else {
+      alert("Inventur-PDF Fehler: " + err.message);
+    }
+  }
+};
 
     function erstelleRezeptVorlagenPfade(postenName) {
       const clean = String(postenName || "").trim();
@@ -2886,8 +3084,127 @@ EXAKTES ZIEL-FORMAT:
     if (Array.isArray(stack) && stack[stack.length - 1] === "function-sheet") {
       setTimeout(fuelleFsPromptBox, 0);
     }
+    if (Array.isArray(stack) && stack[stack.length - 1] === "inventur") {
+      setTimeout(fuelleInvPromptBox, 0);
+    }
     return out;
   };
+
+const INV_KI_PROMPT = `Du bist ein Küchen-Assistent für das Restaurant „Haus der 100 Biere, Ku'damm 100“.
+Auf den angehängten Fotos oder in meiner Beschreibung siehst du Artikel, gezählte Bestände und Einheiten für unsere Inventur.
+Deine Aufgabe: Übernimm alle erkennbaren bzw. genannten Artikel mitsamt ihren Mengen und Einheiten und wandle sie in ein gültiges JSON-Objekt für unsere Inventur-Vorlage um.
+
+WICHTIGE REGELN FÜR DIE AUSGABE:
+1. Gib AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
+2. Verwende exakt die folgenden Schlüssel (Keys): "bereich", "datum", "artikel", "menge", "einheit".
+3. Schreibe "artikel" sauber und ohne Bindestriche bei zusammengesetzten Namen (z. B. "Basilikum Pesto" statt "Basilikum-Pesto").
+4. Übernimm jede genannte oder auf den Bildern sichtbare Menge direkt in "menge" (z. B. "6", "12,5" oder "3"). Nur wenn wirklich gar keine Menge genannt oder erkennbar ist, schreibe "".
+5. In "einheit" steht die Einheit / Angabe (z. B. "kg", "g", "L", "Stück", "Dose", "Flasche", "cm").
+6. Wenn etwas auf den Fotos unleserlich ist, schreibe "(unleserlich?)" statt zu raten.
+
+EXAKTES ZIEL-FORMAT:
+{
+  "bereich": "Trockenlager",
+  "datum": "10.12.2026",
+  "artikel": [
+    {
+      "artikel": "Olivenöl nativ",
+      "menge": "6",
+      "einheit": "L"
+    },
+    {
+      "artikel": "Basilikum Pesto",
+      "menge": "4",
+      "einheit": "Stück"
+    },
+    {
+      "artikel": "Rapsöl",
+      "menge": "12,5",
+      "einheit": "L"
+    }
+  ]
+}`;
+
+function zeigeInvStatus(text, typ = "ok") {
+  const box = document.getElementById("invStatusBox");
+  if (!box) return;
+  box.textContent = text;
+  box.style.display = "block";
+  box.style.borderColor = typ === "err" ? "#ef4444" : "#22c55e";
+  box.style.color = typ === "err" ? "#fecaca" : "#bbf7d0";
+  box.style.background = typ === "err" ? "rgba(127, 29, 29, 0.35)" : "rgba(20, 83, 45, 0.35)";
+}
+
+async function kopiereInvKiPrompt() {
+  const statusEl = document.getElementById("inv-copy-status") || document.getElementById("invStatusBox");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(INV_KI_PROMPT);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = INV_KI_PROMPT;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    if (statusEl) {
+      statusEl.textContent = "Kopiert! Jetzt zusammen mit den Inventur-Infos oder Fotos an eine KI schicken.";
+      statusEl.className = "status-box ok";
+      statusEl.style.display = "block";
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = "Kopieren fehlgeschlagen - bitte Text unten manuell markieren.";
+      statusEl.className = "status-box err";
+      statusEl.style.display = "block";
+    }
+  }
+}
+
+function parseInventurJsonText(rawText) {
+  const cleaned = String(rawText || "")
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  if (!cleaned) {
+    throw new Error("Bitte zuerst JSON einfügen oder eine JSON-Datei wählen.");
+  }
+  const obj = JSON.parse(cleaned);
+  if (!obj || typeof obj !== "object") {
+    throw new Error("Ungültiges JSON-Format.");
+  }
+  return obj;
+}
+
+async function handleInvTextCreate() {
+  try {
+    const ta = document.getElementById("invJsonInput");
+    const daten = parseInventurJsonText(ta ? ta.value : "");
+    await window.erstelleInventurPdf(daten, false);
+  } catch (err) {
+    zeigeInvStatus("JSON-Fehler: " + err.message, "err");
+  }
+}
+
+async function handleInvFileUpload(event) {
+  try {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const ta = document.getElementById("invJsonInput");
+    if (ta) ta.value = text;
+    const daten = parseInventurJsonText(text);
+    await window.erstelleInventurPdf(daten, false);
+  } catch (err) {
+    zeigeInvStatus("Datei-Fehler: " + err.message, "err");
+  } finally {
+    if (event && event.target) event.target.value = "";
+  }
+}
+
   </script>
 </body>
 </html>
