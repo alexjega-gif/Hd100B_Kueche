@@ -108,17 +108,7 @@ const BETRIEBS_DOKUMENTE = [
       }
     ]
   },
-  {
-    kategorie: "dienstplan",
-    badge: { de: "Plan · PDF", en: "Schedule · PDF" },
-    farbe: "purple",
-    kategorieTitel: { de: "Dienstplan", en: "Shift Roster" },
-    beschreibung: {
-      de: "Wochen-Dienstplan & Schichteinteilung",
-      en: "Weekly shift roster & schedule"
-    },
-    eintraege: [
-       {
+    {
     kategorie: "muell",
     badge: { de: "Entsorgung · PDF", en: "Waste · PDF" },
     farbe: "teal",
