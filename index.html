@@ -725,6 +725,9 @@
         <button type="button" id="nav-fs" class="side-btn" title="Function Sheet" onclick="openFunctionSheet()">
           <img src="icons/function_sheet.png" alt="Function Sheet" class="side-icon-img" />
         </button>
+        <button type="button" id="nav-dp" class="side-btn" title="Dienstplan" onclick="openDienstplan()">
+          <img src="icons/dienstplan.png" alt="Dienstplan" class="side-icon-img" />
+        </button>
       </div>
 
       <div class="sidebar-group sidebar-group-bottom">
@@ -982,6 +985,7 @@
    window.navigateTo = navigateTo;
     window.openFunctionSheet = () => navigateTo("function-sheet");
     window.openInventur = () => navigateTo("inventur");
+    window.openDienstplan = () => navigateTo("dienstplan");
     window.openOrders = () => navigateTo("orders");
     window.openRecipes = () => navigateTo("home");
     window.openMenu = () => navigateTo("menu");
@@ -1026,7 +1030,7 @@
 
     function updateSidebarAndChrome(view) {
       const ui = TEXTS[currentLang] || TEXTS.de;
-      const isRecipeDetail = !["start", "function-sheet", "inventur", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
+      const isRecipeDetail = !["start", "function-sheet", "inventur", "dienstplan", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
       document.body.classList.toggle("no-sidebar", isRecipeDetail);
 
       const topLink = document.getElementById("side-menu-link");
@@ -1057,7 +1061,7 @@
       const footerBtn = document.getElementById("footer-note-btn");
       const backBtn = document.getElementById("footer-back-btn");
       const ui = TEXTS[currentLang] || TEXTS.de;
-      const isRecipeDetail = !["start", "function-sheet", "inventur", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
+      const isRecipeDetail = !["start", "function-sheet", "inventur", "dienstplan", "orders", "menu", "docs", "doc-cat", "home", "list"].includes(view);
 
       if (footerBtn) {
         if (isRecipeDetail) {
@@ -1637,10 +1641,15 @@ function renderInventurView(ui) {
           if (typeof fuelleFsPromptBox === "function") {
             fuelleFsPromptBox();
           }
-} else if (view === "inventur") {
+        } else if (view === "inventur") {
           app.innerHTML = renderInventurView(ui);
           if (typeof fuelleInvPromptBox === "function") {
             fuelleInvPromptBox();
+          }
+        } else if (view === "dienstplan") {
+          app.innerHTML = renderDienstplanView(ui);
+          if (typeof fuelleDpPromptBox === "function") {
+            fuelleDpPromptBox();
           }
         } else if (view === "orders") {
           app.innerHTML = renderOrdersView(ui);
@@ -2268,6 +2277,318 @@ window.erstelleInventurPdf = async (daten = {}, isBlanko = false) => {
     } else {
       alert("Inventur-PDF Fehler: " + err.message);
     }
+  }
+};
+
+const DP_KI_PROMPT = `Du bist ein Küchen-Assistent für das Restaurant „Haus der 100 Biere“.
+Auf dem Foto siehst du unseren handschriftlichen Wochen-Dienstplan (Schichten, / für frei, /w für Wunschfrei und Extras unten). Optional gebe ich dir zusätzlich die JSON meines Function Sheets mit.
+Deine Aufgabe: Übertrage Jahr, Kalenderwoche, Daten, Mitarbeiter-Schichten und Extras in ein valides JSON-Objekt für unseren Dienstplan.
+
+WICHTIGE REGELN FÜR DIE AUSGABE:
+1. Gib AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
+2. Verwende exakt die Schlüssel: "jahr", "kalenderwoche", "daten", "mitarbeiter", "extras".
+3. In den Tagesfeldern der Mitarbeiter ("Montag" bis "Sonntag"):
+   - "/" bleibt "/" (frei)
+   - "/w" bleibt "/w" (Wunschfrei)
+   - Dienstzeiten / Kürzel (z. B. "8", "13", "15", "16" oder Uhrzeiten) exakt übernehmen.
+   - "plusMinus" und "gesamt" nur ausfüllen, wenn dort Werte stehen, sonst "".
+4. Für "extras" (pro Tag "Montag" bis "Sonntag" ein Array kurzer Strings):
+   - Kurz und knackig halten (z. B. "17:30 9 Pax", "12:45 50x BPA").
+   - Wenn ein Eintrag zu lang ist oder bereits ausführlich im Function Sheet steht, schreibe kurz "siehe Function Sheet" (oder kürze ihn deutlich, damit er in eine Zeile passt).
+5. Wenn etwas unleserlich ist, schreibe "(unleserlich?)" statt zu raten.
+
+EXAKTES ZIEL-FORMAT:
+{
+  "jahr": "2026",
+  "kalenderwoche": "50",
+  "daten": {
+    "Montag": "7.12.",
+    "Dienstag": "8.12.",
+    "Mittwoch": "9.12.",
+    "Donnerstag": "10.12.",
+    "Freitag": "11.12.",
+    "Samstag": "12.12.",
+    "Sonntag": "13.12."
+  },
+  "mitarbeiter": [
+    {
+      "name": "Edith",
+      "tage": {
+        "Montag": "/",
+        "Dienstag": "/",
+        "Mittwoch": "15",
+        "Donnerstag": "15",
+        "Freitag": "16",
+        "Samstag": "16",
+        "Sonntag": "15"
+      },
+      "plusMinus": "",
+      "gesamt": ""
+    }
+  ],
+  "extras": {
+    "Montag": ["17:30 9 Pax", "18:00 3 Pax"],
+    "Dienstag": [],
+    "Mittwoch": ["siehe Function Sheet"],
+    "Donnerstag": ["12:45 50x BPA"],
+    "Freitag": ["17:00 12 Pax"],
+    "Samstag": [],
+    "Sonntag": []
+  }
+}`;
+
+function zeigeDpStatus(text, typ = "ok") {
+  const box = document.getElementById("dpStatusBox");
+  if (!box) return;
+  box.textContent = text;
+  box.style.display = "block";
+  box.className = "status-box " + (typ === "ok" ? "ok" : typ === "err" ? "err" : "");
+}
+
+function fuelleDpPromptBox() {
+  const box = document.getElementById("dp-ki-prompt-text");
+  if (box) {
+    box.textContent = DP_KI_PROMPT;
+  }
+}
+
+async function kopiereDpKiPrompt() {
+  const statusEl = document.getElementById("dp-copy-status") || document.getElementById("dpStatusBox");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(DP_KI_PROMPT);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = DP_KI_PROMPT;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    if (statusEl) {
+      statusEl.textContent = "Kopiert! Jetzt zusammen mit Dienstplan-Foto (und ggf. Function-Sheet-JSON) an eine KI schicken.";
+      statusEl.className = "status-box ok";
+      statusEl.style.display = "block";
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = "Kopieren fehlgeschlagen – bitte Text unten manuell markieren.";
+      statusEl.className = "status-box err";
+      statusEl.style.display = "block";
+    }
+  }
+}
+
+function parseDienstplanJsonText(rawText) {
+  const cleaned = String(rawText || "")
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  if (!cleaned) {
+    throw new Error("Bitte zuerst JSON einfügen oder eine JSON-Datei wählen.");
+  }
+  const obj = JSON.parse(cleaned);
+  if (!obj || typeof obj !== "object") {
+    throw new Error("Ungültiges JSON-Format.");
+  }
+  return obj;
+}
+
+window.handleDpTextCreate = async () => {
+  try {
+    const ta = document.getElementById("dpJsonInput");
+    const daten = parseDienstplanJsonText(ta ? ta.value : "");
+    await window.erstelleDienstplanPdf(daten, false);
+  } catch (err) {
+    zeigeDpStatus("JSON-Fehler: " + err.message, "err");
+  }
+};
+
+window.handleDpFileUpload = async (event) => {
+  try {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const ta = document.getElementById("dpJsonInput");
+    if (ta) ta.value = text;
+    const daten = parseDienstplanJsonText(text);
+    await window.erstelleDienstplanPdf(daten, false);
+  } catch (err) {
+    zeigeDpStatus("Datei-Fehler: " + err.message, "err");
+  } finally {
+    if (event && event.target) event.target.value = "";
+  }
+};
+
+window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
+  try {
+    if (!window.PDFLib) {
+      throw new Error("PDF-Lib nicht geladen.");
+    }
+
+    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+    const vorlagenPfade = [
+      "vorlagen/dienstplan/dienstplan.pdf",
+      "./vorlagen/dienstplan/dienstplan.pdf",
+      "dienstplan.pdf"
+    ];
+
+    let templateBytes = null;
+    let usedPath = "";
+    for (const pfad of vorlagenPfade) {
+      try {
+        const resp = await fetch(pfad, { cache: "no-store" });
+        if (resp.ok) {
+          const buf = await resp.arrayBuffer();
+          if (buf && buf.byteLength > 100) {
+            templateBytes = buf;
+            usedPath = pfad;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!templateBytes) {
+      throw new Error(`Dienstplan-Vorlage nicht gefunden (${vorlagenPfade.join(", ")}).`);
+    }
+
+    if (isBlanko) {
+      const blankDoc = await PDFDocument.load(templateBytes);
+      blankDoc.setTitle("Dienstplan Blanko");
+      const blankBytes = await blankDoc.save();
+      ladeFsPdfHerunter(blankBytes, "Dienstplan_Blanko.pdf");
+      zeigeDpStatus(`Fertig: "Dienstplan_Blanko.pdf" wurde aus "${usedPath}" erstellt.`, "ok");
+      return;
+    }
+
+    const pdfDoc = await PDFDocument.load(templateBytes);
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const form = pdfDoc.getForm();
+    const page = pdfDoc.getPages()[0];
+    const black = rgb(0, 0, 0);
+
+    const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+    const jahrVal = sanitizeWinAnsi(String(daten.jahr || "2026")).trim();
+    const kwVal = sanitizeWinAnsi(String(daten.kalenderwoche ?? daten.kw ?? "")).trim();
+    const datenMap = daten.daten || daten.tage || {};
+
+    const getFeldInfo = (name) => {
+      try {
+        const f = form.getTextField(name);
+        const w = f.acroField.getWidgets()[0];
+        return { field: f, rect: w.getRectangle() };
+      } catch (_) {
+        return null;
+      }
+    };
+
+    const drawInFeld = (name, val, opts = {}) => {
+      const info = getFeldInfo(name);
+      if (!info) return;
+      const clean = sanitizeWinAnsi(String(val ?? "")).trim();
+      if (!clean) return;
+      const r = info.rect;
+      const fnt = opts.bold ? fontBold : fontRegular;
+      const maxW = Math.max(8, r.width - 6);
+      let sz = opts.size || 9.5;
+      while (sz > 6 && fnt.widthOfTextAtSize(clean, sz) > maxW) sz -= 0.5;
+      let textToDraw = clean;
+      if (fnt.widthOfTextAtSize(textToDraw, sz) > maxW) {
+        textToDraw = opts.fallbackLong || "siehe Function Sheet";
+        sz = Math.min(sz, 8);
+      }
+      const tw = fnt.widthOfTextAtSize(textToDraw, sz);
+      let x = r.x + 3;
+      if (opts.align === "center") x = r.x + (r.width - tw) / 2;
+      else if (opts.align === "right") x = r.x + r.width - 3 - tw;
+      const y = r.y + (r.height - sz) / 2 + 1;
+      drawTextSafe(page, textToDraw, Math.max(r.x + 1, x), y, sz, fnt, black);
+    };
+
+    drawInFeld("jahr", jahrVal, { size: 11, bold: true, align: "center" });
+    drawInFeld("kalenderwoche", kwVal, { size: 11, bold: true, align: "center" });
+
+    tage.forEach((tag, idx) => {
+      const tagEntry = datenMap[tag];
+      const dStr = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
+      drawInFeld(`kopf_unten_${idx + 1}`, dStr, { size: 9, bold: true, align: "center" });
+    });
+
+    // Bestehende Namen aus Block 1 (Zeilen 1..7) und Block 2 (Zeilen 1..3) auslesen
+    const slots = [];
+    for (let r = 1; r <= 7; r++) {
+      const existingName = getFeldInfo(`block1_${r}_0`)?.field?.getText?.() || "";
+      slots.push({ prefix: `block1_${r}`, name: existingName.trim() });
+    }
+    for (let r = 1; r <= 3; r++) {
+      const existingName = getFeldInfo(`block2_${r}_0`)?.field?.getText?.() || "";
+      slots.push({ prefix: `block2_${r}`, name: existingName.trim() });
+    }
+
+    const mitarbeiterListe = Array.isArray(daten.mitarbeiter) ? daten.mitarbeiter : [];
+    const usedSlotIndices = new Set();
+
+    // Zuerst exakte/Teil-Namensübereinstimmung suchen
+    for (const ma of mitarbeiterListe) {
+      const maName = sanitizeWinAnsi(String(ma.name || "")).trim();
+      let slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i) && s.name && maName && s.name.toLowerCase() === maName.toLowerCase());
+      if (slotIdx === -1) {
+        slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i) && !s.name);
+      }
+      if (slotIdx === -1) continue;
+      usedSlotIndices.add(slotIdx);
+
+      const slot = slots[slotIdx];
+      if (maName && !slot.name) {
+        drawInFeld(`${slot.prefix}_0`, maName, { size: 9.5, bold: true });
+      }
+
+      const maTage = ma.tage || {};
+      tage.forEach((tag, tIdx) => {
+        const rawCell = maTage[tag];
+        const cellVal = rawCell === undefined || rawCell === null ? "" : String(rawCell).trim();
+        if (cellVal !== "") {
+          drawInFeld(`${slot.prefix}_${tIdx + 1}`, cellVal, {
+            size: 9.5,
+            bold: cellVal !== "/" && cellVal !== "/w",
+            align: "center"
+          });
+        }
+      });
+
+      if (ma.plusMinus) drawInFeld(`${slot.prefix}_8`, ma.plusMinus, { size: 9, align: "center" });
+      if (ma.gesamt) drawInFeld(`${slot.prefix}_9`, ma.gesamt, { size: 9, bold: true, align: "center" });
+    }
+
+    // Extras unten (16 Zeilen x 7 Tage)
+    const extrasObj = daten.extras || {};
+    tage.forEach((tag, tIdx) => {
+      const list = Array.isArray(extrasObj[tag]) ? extrasObj[tag] : [];
+      for (let z = 1; z <= 16; z++) {
+        const entry = list[z - 1];
+        if (!entry) continue;
+        const rawStr = typeof entry === "object"
+          ? [entry.zeit, entry.anzahl ? `${entry.anzahl} Pax` : "", entry.event || entry.titel || "", entry.info].filter(Boolean).join(" ")
+          : String(entry);
+        drawInFeld(`unten_z${z}_${tIdx + 1}`, rawStr, {
+          size: 8.5,
+          fallbackLong: "siehe Function Sheet"
+        });
+      }
+    });
+
+    bereinigeAcroFormNachZeichnen(pdfDoc, form, page);
+
+    const outBytes = await pdfDoc.save();
+    const dateiName = `Dienstplan_KW${kwVal || "XX"}_${jahrVal || "2026"}.pdf`;
+    ladeFsPdfHerunter(outBytes, dateiName);
+    zeigeDpStatus(`Fertig: "${dateiName}" wurde aus "${usedPath}" erstellt.`, "ok");
+  } catch (err) {
+    zeigeDpStatus("PDF-Fehler: " + err.message, "err");
   }
 };
 
