@@ -2557,6 +2557,37 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
 
     drawInFeld("jahr", jahrVal, { size: 11, bold: true, align: "center" });
     drawInFeld("kalenderwoche", kwVal, { size: 11, bold: true, align: "center" });
+// Kopfzeile oben (Wochentage Montag-Sonntag, Plus/Minus, Gesamt) aus Vorlage übernehmen & zeichnen
+    const kopfTexteFallback = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag", "Plus/Minus", "Gesamt"];
+    const kopfKandidaten = [
+      "kopf_oben_1", "kopf_oben_2", "kopf_oben_3", "kopf_oben_4", "kopf_oben_5", "kopf_oben_6", "kopf_oben_7", "kopf_oben_8", "kopf_oben_9",
+      "kopf_1", "kopf_2", "kopf_3", "kopf_4", "kopf_5", "kopf_6", "kopf_7", "kopf_8", "kopf_9"
+    ];
+
+    // Alle Textfelder in der Kopfzeile (y oberhalb von block1_1_0) automatisch finden und mitzeichnen
+    const refKopf = getFeldInfo("kopf_unten_1");
+    if (refKopf) {
+      const refY = refKopf.rect.y;
+      form.getFields().forEach((f) => {
+        const fname = f.getName();
+        if (["jahr", "kalenderwoche"].includes(fname) || fname.startsWith("kopf_unten_")) return;
+        const info = getFeldInfo(fname);
+        if (!info) return;
+        // Felder direkt über der Datumszeile (Wochentage, Plus/Minus, Gesamt)
+        if (info.rect.y > refY + 5 && info.rect.y < refY + 45) {
+          let txt = "";
+          try { txt = info.field.getText() || ""; } catch (_) {}
+          if (!txt) {
+            const idxMatch = fname.match(/(\d+)$/);
+            const idx = idxMatch ? parseInt(idxMatch[1], 10) - 1 : -1;
+            if (idx >= 0 && idx < kopfTexteFallback.length) txt = kopfTexteFallback[idx];
+          }
+          if (txt.trim()) {
+            drawInFeld(fname, txt.trim(), { size: 9.5, bold: true, align: "center" });
+          }
+        }
+      });
+    }
 
     tage.forEach((tag, idx) => {
       const tagEntry = datenMap[tag];
