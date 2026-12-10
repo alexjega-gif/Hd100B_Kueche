@@ -1646,11 +1646,8 @@ function renderInventurView(ui) {
           if (typeof fuelleInvPromptBox === "function") {
             fuelleInvPromptBox();
           }
-        } else if (view === "dienstplan") {
-          app.innerHTML = renderDienstplanView(ui);
-          if (typeof fuelleDpPromptBox === "function") {
-            fuelleDpPromptBox();
-          }
+        
+          
         } else if (view === "orders") {
           app.innerHTML = renderOrdersView(ui);
         } else if (view === "menu") {
