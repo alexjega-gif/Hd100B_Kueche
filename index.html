@@ -1453,6 +1453,16 @@ function renderInventurView(ui) {
             </div>
           </div>
 
+          <div class="clean-card purple" onclick="openDienstplan()">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title">${currentLang === "de" ? "Dienstplan" : "Shift Plan"}</h2>
+                <p class="clean-card-sub" style="margin-top:3px;">${currentLang === "de" ? "Wochenplan als PDF oder aus KI-JSON erstellen" : "Create shift plan PDF blank or from AI JSON"}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+
           <div class="clean-card teal" onclick="openOrders()">
             <div class="clean-card-row">
               <div>
@@ -1643,12 +1653,11 @@ function renderInventurView(ui) {
           if (typeof fuelleInvPromptBox === "function") {
             fuelleInvPromptBox();
           }
-          } else if (view === "dienstplan") {
+       } else if (view === "dienstplan") {
           app.innerHTML = renderDienstplanView(ui);
           if (typeof fuelleDpPromptBox === "function") {
             fuelleDpPromptBox();
           }
-        
           
         } else if (view === "orders") {
           app.innerHTML = renderOrdersView(ui);
@@ -3398,7 +3407,7 @@ EXAKTES ZIEL-FORMAT:
   document.addEventListener("DOMContentLoaded", fuelleFsPromptBox);
   window.addEventListener("load", fuelleFsPromptBox);
 
-  const _origRender = render;
+ const _origRender = render;
   render = function (...args) {
     const out = _origRender.apply(this, args);
     if (Array.isArray(stack) && stack[stack.length - 1] === "function-sheet") {
@@ -3406,6 +3415,9 @@ EXAKTES ZIEL-FORMAT:
     }
     if (Array.isArray(stack) && stack[stack.length - 1] === "inventur") {
       setTimeout(fuelleInvPromptBox, 0);
+    }
+    if (Array.isArray(stack) && stack[stack.length - 1] === "dienstplan") {
+      setTimeout(fuelleDpPromptBox, 0);
     }
     return out;
   };
