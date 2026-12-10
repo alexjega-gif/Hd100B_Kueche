@@ -2567,30 +2567,41 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
     // Bestehende Namen aus Block 1 (Zeilen 1..7) und Block 2 (Zeilen 1..3) auslesen
     const slots = [];
     for (let r = 1; r <= 7; r++) {
-      const existingName = getFeldInfo(`block1_${r}_0`)?.field?.getText?.() || "";
+      let existingName = "";
+      try {
+        existingName = getFeldInfo(`block1_${r}_0`)?.field?.getText?.() || "";
+      } catch (_) {}
       slots.push({ prefix: `block1_${r}`, name: existingName.trim() });
     }
     for (let r = 1; r <= 3; r++) {
-      const existingName = getFeldInfo(`block2_${r}_0`)?.field?.getText?.() || "";
+      let existingName = "";
+      try {
+        existingName = getFeldInfo(`block2_${r}_0`)?.field?.getText?.() || "";
+      } catch (_) {}
       slots.push({ prefix: `block2_${r}`, name: existingName.trim() });
     }
 
     const mitarbeiterListe = Array.isArray(daten.mitarbeiter) ? daten.mitarbeiter : [];
     const usedSlotIndices = new Set();
 
-    // Zuerst exakte/Teil-Namensübereinstimmung suchen
     for (const ma of mitarbeiterListe) {
       const maName = sanitizeWinAnsi(String(ma.name || "")).trim();
-      let slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i) && s.name && maName && s.name.toLowerCase() === maName.toLowerCase());
+      let slotIdx = slots.findIndex(
+        (s, i) => !usedSlotIndices.has(i) && s.name && maName && s.name.toLowerCase() === maName.toLowerCase()
+      );
       if (slotIdx === -1) {
         slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i) && !s.name);
+      }
+      if (slotIdx === -1) {
+        slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i));
       }
       if (slotIdx === -1) continue;
       usedSlotIndices.add(slotIdx);
 
       const slot = slots[slotIdx];
-      if (maName && !slot.name) {
-        drawInFeld(`${slot.prefix}_0`, maName, { size: 9.5, bold: true });
+      const finalName = maName || slot.name;
+      if (finalName) {
+        drawInFeld(`${slot.prefix}_0`, finalName, { size: 9.5, bold: true });
       }
 
       const maTage = ma.tage || {};
