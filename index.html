@@ -1359,9 +1359,9 @@ function renderInventurView(ui) {
         <div class="panel">
           <h2 class="panel-title">KI-Vorlage für Inventur-Fotos &amp; Ansage</h2>
           <p class="panel-sub">
-            1. Fotografiere Regale/Bestände ab oder beschreibe sie kurz.<br>
-            2. Tippe auf <strong>„KI-Anweisung &amp; JSON-Vorlage kopieren“</strong>.<br>
-            3. Schicke Fotos/Text zusammen mit dem kopierten Prompt an eine KI und füge das fertige JSON oben ein.
+1. Fotografiere Regale/Bestände ab oder beschreibe sie kurz.<br>
+2. Tippe auf <strong>„KI-Anweisung &amp; JSON-Vorlage kopieren“</strong>.<br>
+3. Schicke Fotos/Text zusammen mit dem kopierten Prompt an eine KI und füge das fertige JSON oben ein.
           </p>
           <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
             <button type="button" class="btn btn-primary" onclick="kopiereInvKiPrompt()">KI-Anweisung &amp; JSON-Vorlage kopieren</button>
@@ -1377,6 +1377,44 @@ function renderInventurView(ui) {
       if (box && typeof INV_KI_PROMPT === "string") {
         box.textContent = INV_KI_PROMPT;
       }
+    }
+
+    function renderDienstplanView(ui) {
+      return `
+        ${renderSubBar(currentLang === "de" ? "DIENSTPLAN" : "SHIFT PLAN", ui, true, false)}
+        <div class="panel">
+          <h2 class="panel-title">Blanko-Dienstplan</h2>
+          <p class="panel-sub">Leeren Wochen-Dienstplan als PDF generieren.</p>
+          <button type="button" class="btn btn-primary no-print" onclick="erstelleDienstplanPdf({}, true)">Blanko-PDF erstellen</button>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">Dienstplan aus JSON</h2>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <label for="dpJsonFile" class="btn btn-primary">JSON-Datei öffnen</label>
+            <input type="file" id="dpJsonFile" accept=".json,application/json" style="display:none;" onchange="handleDpFileUpload(event)" />
+          </div>
+          <textarea id="dpJsonInput" rows="7" placeholder='{"jahr": "2026", "kalenderwoche": "50", "daten": {"Montag": "7.12."}, "mitarbeiter": [], "extras": {}}'></textarea>
+          <div class="no-print" style="margin-top:10px;">
+            <button type="button" class="btn" onclick="handleDpTextCreate()">PDF erstellen</button>
+          </div>
+          <div id="dpStatusBox" class="status-box"></div>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">KI-Vorlage für Dienstplan-Fotos</h2>
+          <p class="panel-sub">
+1. Fotografiere den handschriftlichen Dienstplan ab.<br>
+2. Tippe auf <strong>„KI-Anweisung &amp; JSON-Vorlage kopieren“</strong>.<br>
+3. Schicke das Foto zusammen mit dem kopierten Text an eine KI und füge die fertige JSON oben ein.
+          </p>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" class="btn btn-primary" onclick="kopiereDpKiPrompt()">KI-Anweisung &amp; JSON-Vorlage kopieren</button>
+          </div>
+          <div id="dp-copy-status" class="status-box"></div>
+          <pre id="dp-ki-prompt-text" style="margin:0; padding:12px; border-radius:12px; background:rgba(6, 11, 25, 0.72); border:1px solid var(--glass-border); color:var(--text-muted); font-size:0.78rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow-y:auto;"></pre>
+        </div>
+      `;
     }
 
     function renderOrdersView(ui) {

@@ -118,18 +118,7 @@ const BETRIEBS_DOKUMENTE = [
       en: "Weekly shift roster & schedule"
     },
     eintraege: [
-      {
-        id: "dienstplan_vorlage",
-        datei: "docs/dienstplan/dienstplan.pdf",
-        titel: { de: "Dienstplan (Vorlage)", en: "Shift Roster (Template)" },
-        hinweis: {
-          de: "Ausfüllbares Wochenblatt für Küche & Aushilfen",
-          en: "Fillable weekly roster for kitchen & temporary staff"
-        }
-      }
-    ]
-  },
-  {
+       {
     kategorie: "muell",
     badge: { de: "Entsorgung · PDF", en: "Waste · PDF" },
     farbe: "teal",
