@@ -2347,28 +2347,29 @@ WICHTIGE REGELN FÜR DIE FINALE JSON-AUSGABE:
 1. Gib dann AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
 2. Verwende exakt die Schlüssel: "jahr", "kalenderwoche", "daten", "mitarbeiter", "extras".
 3. Übernehme die Namen in der exakten Reihenfolge des aktuellen Blanko-Dienstplans.
-4. In den Tagesfeldern der Mitarbeiter ("Montag" bis "Sonntag"):
+4. In "daten" ("Montag" bis "Sonntag") das Datum im Format "Mo 14.12.", "Di 15.12." usw. angeben (keine extra Spalte anlegen; das Datum wird oben im Spaltenkopf und unten im Extras-Block verwendet).
+5. In den Tagesfeldern der Mitarbeiter ("Montag" bis "Sonntag"):
    - "/" bleibt "/" (frei)
    - "/w" bleibt "/w" (Wunschfrei)
    - Dienstzeiten / Kürzel (z. B. "8", "9", "13", "15", "16" oder Uhrzeiten) exakt übernehmen.
    - "plusMinus" und "gesamt" IMMER leer lassen (""), da diese später handschriftlich eingetragen werden.
-5. Für "extras" (pro Tag "Montag" bis "Sonntag" ein Array kurzer Strings):
-   - In Zeile 1 des jeweiligen Tages steht zuerst der Wochentag ("Montag" bis "Sonntag"), danach folgen die Einträge kurz und knackig (z. B. "17:30 9 Pax", "12:45 50x BPA").
+6. Für "extras" (pro Tag "Montag" bis "Sonntag" ein Array kurzer Strings):
+   - In Zeile 1 des jeweiligen Tages steht zuerst der Wochentag (oder Wochentag + Datum), danach folgen die Einträge kurz und knackig (z. B. "17:30 9 Pax", "12:45 50x BPA").
    - Wenn ein Eintrag zu lang ist oder bereits ausführlich im Function Sheet steht, schreibe kurz "siehe F.S" (möglichst mit Uhrzeit, falls erkennbar, oder kürze ihn deutlich, damit er in eine Zeile passt). Wenn der Text zu lang ist, schreib untereinander in mehreren Zeilen (also als einzelne Strings im Array des jeweiligen Tages).
-6. Falls trotz Rückfrage etwas unleserlich bleibt, schreibe "(???)" statt zu raten.
+7. Falls trotz Rückfrage etwas unleserlich bleibt, schreibe "(???)" statt zu raten.
 
 EXAKTES ZIEL-FORMAT:
 {
   "jahr": "2026",
   "kalenderwoche": "51",
   "daten": {
-    "Montag": "14.12.",
-    "Dienstag": "15.12.",
-    "Mittwoch": "16.12.",
-    "Donnerstag": "17.12.",
-    "Freitag": "18.12.",
-    "Samstag": "19.12.",
-    "Sonntag": "20.12."
+    "Montag": "Mo 14.12.",
+    "Dienstag": "Di 15.12.",
+    "Mittwoch": "Mi 16.12.",
+    "Donnerstag": "Do 17.12.",
+    "Freitag": "Fr 18.12.",
+    "Samstag": "Sa 19.12.",
+    "Sonntag": "So 20.12."
   },
   "mitarbeiter": [
     {
@@ -2387,100 +2388,15 @@ EXAKTES ZIEL-FORMAT:
     }
   ],
   "extras": {
-    "Montag": ["Montag"],
-    "Dienstag": ["Dienstag"],
-    "Mittwoch": ["Mittwoch"],
-    "Donnerstag": ["Donnerstag"],
-    "Freitag": ["Freitag"],
-    "Samstag": ["Samstag"],
-    "Sonntag": ["Sonntag"]
+    "Montag": ["Mo 14.12."],
+    "Dienstag": ["Di 15.12."],
+    "Mittwoch": ["Mi 16.12."],
+    "Donnerstag": ["Do 17.12."],
+    "Freitag": ["Fr 18.12."],
+    "Samstag": ["Sa 19.12."],
+    "Sonntag": ["So 20.12."]
   }
 }`;
-
-function zeigeDpStatus(text, typ = "ok") {
-  const box = document.getElementById("dpStatusBox");
-  if (!box) return;
-  box.textContent = text;
-  box.style.display = "block";
-  box.className = "status-box " + (typ === "ok" ? "ok" : typ === "err" ? "err" : "");
-}
-
-function fuelleDpPromptBox() {
-  const box = document.getElementById("dp-ki-prompt-text");
-  if (box) {
-    box.textContent = DP_KI_PROMPT;
-  }
-}
-
-async function kopiereDpKiPrompt() {
-  const statusEl = document.getElementById("dp-copy-status") || document.getElementById("dpStatusBox");
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(DP_KI_PROMPT);
-    } else {
-      const ta = document.createElement("textarea");
-      ta.value = DP_KI_PROMPT;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    if (statusEl) {
-      statusEl.textContent = "Kopiert! Jetzt Blanko-Plan, Foto (und ggf. Function-Sheet-JSON) nacheinander an eine KI schicken.";
-      statusEl.className = "status-box ok";
-      statusEl.style.display = "block";
-    }
-  } catch (err) {
-    if (statusEl) {
-      statusEl.textContent = "Kopieren fehlgeschlagen – bitte Text unten manuell markieren.";
-      statusEl.className = "status-box err";
-      statusEl.style.display = "block";
-    }
-  }
-}
-
-function parseDienstplanJsonText(rawText) {
-  const cleaned = String(rawText || "")
-    .trim()
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/```\s*$/i, "")
-    .trim();
-  if (!cleaned) {
-    throw new Error("Bitte zuerst JSON einfügen oder eine JSON-Datei wählen.");
-  }
-  const obj = JSON.parse(cleaned);
-  if (!obj || typeof obj !== "object") {
-    throw new Error("Ungültiges JSON-Format.");
-  }
-  return obj;
-}
-
-window.handleDpTextCreate = async () => {
-  try {
-    const ta = document.getElementById("dpJsonInput");
-    const daten = parseDienstplanJsonText(ta ? ta.value : "");
-    await window.erstelleDienstplanPdf(daten, false);
-  } catch (err) {
-    zeigeDpStatus("JSON-Fehler: " + err.message, "err");
-  }
-};
-
-window.handleDpFileUpload = async (event) => {
-  try {
-    const file = event && event.target && event.target.files && event.target.files[0];
-    if (!file) return;
-    const text = await file.text();
-    const ta = document.getElementById("dpJsonInput");
-    if (ta) ta.value = text;
-    const daten = parseDienstplanJsonText(text);
-    await window.erstelleDienstplanPdf(daten, false);
-  } catch (err) {
-    zeigeDpStatus("Datei-Fehler: " + err.message, "err");
-  } finally {
-    if (event && event.target) event.target.value = "";
-  }
-};
 
 window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
   try {
@@ -2532,6 +2448,7 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
     const black = rgb(0, 0, 0);
 
     const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+    const kurzTage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
     const tagKeys = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"];
     const jahrVal = sanitizeWinAnsi(String(daten.jahr || "2026")).trim();
     const kwVal = sanitizeWinAnsi(String(daten.kalenderwoche ?? daten.kw ?? "")).trim();
@@ -2570,17 +2487,18 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
       drawTextSafe(page, textToDraw, Math.max(r.x + 1, x), y, sz, fnt, black);
     };
 
+    const formatTagDatumKurz = (rawDatum, idx) => {
+      const kurz = kurzTage[idx];
+      const d = String(rawDatum || "").trim();
+      if (!d) return kurz;
+      const ohnePrefix = d.replace(/^(mo|di|mi|do|fr|sa|so|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)[a-z]*\.?\s*/i, "").trim();
+      return ohnePrefix ? `${kurz} ${ohnePrefix}` : kurz;
+    };
+
     const staticFieldTexts = {
       label_jahr: { text: "Jahr:", size: 10, bold: true, align: "right" },
       label_kalenderwoche: { text: "Kalenderwoche:", size: 10, bold: true, align: "right" },
       kopf_oben_0: { text: "Mitarbeiter", size: 9.5, bold: true, align: "center" },
-      kopf_oben_1: { text: "Montag", size: 9.5, bold: true, align: "center" },
-      kopf_oben_2: { text: "Dienstag", size: 9.5, bold: true, align: "center" },
-      kopf_oben_3: { text: "Mittwoch", size: 9.5, bold: true, align: "center" },
-      kopf_oben_4: { text: "Donnerstag", size: 9.5, bold: true, align: "center" },
-      kopf_oben_5: { text: "Freitag", size: 9.5, bold: true, align: "center" },
-      kopf_oben_6: { text: "Samstag", size: 9.5, bold: true, align: "center" },
-      kopf_oben_7: { text: "Sonntag", size: 9.5, bold: true, align: "center" },
       kopf_oben_8: { text: "Plus/Minus", size: 9, bold: true, align: "center" },
       kopf_oben_9: { text: "Gesamt", size: 9.5, bold: true, align: "center" }
     };
@@ -2593,6 +2511,13 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
         bold: cfg.bold,
         align: cfg.align
       });
+    });
+
+    tage.forEach((tag, idx) => {
+      const tagEntry = datenMap[tag] !== undefined ? datenMap[tag] : datenMap[tagKeys[idx]];
+      const rawDatum = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
+      const headerText = formatTagDatumKurz(rawDatum, idx);
+      drawInFeld(`kopf_oben_${idx + 1}`, headerText, { size: 9, bold: true, align: "center" });
     });
 
     drawInFeld("jahr", jahrVal, { size: 10.5, bold: true, align: "center" });
@@ -2663,7 +2588,8 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
     tage.forEach((tag, tIdx) => {
       const col = tIdx + 1;
       const tagEntry = datenMap[tag] !== undefined ? datenMap[tag] : datenMap[tagKeys[tIdx]];
-      const dStr = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
+      const rawDatum = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
+      const kurzDatum = formatTagDatumKurz(rawDatum, tIdx);
 
       let headerLabel = tag;
       try {
@@ -2672,8 +2598,8 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
       } catch (_) {}
       drawInFeld(`unten_z1_${col}`, headerLabel, { size: 9.5, bold: true, align: "center" });
 
-      if (String(dStr).trim()) {
-        drawInFeld(`extra1_${col}`, String(dStr).trim(), { size: 8.5, bold: true, align: "center" });
+      if (kurzDatum) {
+        drawInFeld(`extra1_${col}`, kurzDatum, { size: 8.5, bold: true, align: "center" });
       }
 
       const rawList = Array.isArray(extrasObj[tag])
@@ -2681,8 +2607,15 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
         : (Array.isArray(extrasObj[tagKeys[tIdx]]) ? extrasObj[tagKeys[tIdx]] : []);
 
       const filteredList = rawList.filter((item, idx) => {
-        if (idx === 0 && typeof item === "string" && item.trim().toLowerCase() === tag.toLowerCase()) {
-          return false;
+        if (idx === 0 && typeof item === "string") {
+          const low = item.trim().toLowerCase();
+          if (
+            low === tag.toLowerCase() ||
+            low === kurzTage[tIdx].toLowerCase() ||
+            low === kurzDatum.toLowerCase()
+          ) {
+            return false;
+          }
         }
         return true;
       });
@@ -2710,6 +2643,7 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
     zeigeDpStatus("PDF-Fehler: " + err.message, "err");
   }
 };
+
     function erstelleRezeptVorlagenPfade(postenName) {
       const clean = String(postenName || "").trim();
       const normalized = clean
