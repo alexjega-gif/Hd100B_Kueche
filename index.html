@@ -2328,41 +2328,47 @@ window.erstelleInventurPdf = async (daten = {}, isBlanko = false) => {
 
 const DP_KI_PROMPT = `Du bist ein Küchen-Assistent für das Restaurant „Haus der 100 Biere“.
 Ich schicke dir meine Unterlagen in mehreren separaten Nachrichten nacheinander:
-1. Zuerst den Blanko-Dienstplan (Referenz für Namen, Zeilenreihenfolge und Struktur).
-2. Danach das Foto vom handschriftlichen Wochen-Dienstplan (Schichten, / für frei, /w für Wunschfrei und Extras unten).
+1. Zuerst den aktuellen Blanko-Dienstplan (verbindliche Referenz für Namen, exakte Zeilenreihenfolge und Struktur – bei Teamänderungen gebe ich immer einen aktualisierten Blanko-Plan mit).
+2. Danach das Foto vom handschriftlichen Wochen-Dienstplan (Schichten, / für frei, /w für Wunschfrei – ohne eigene Extras-Zeilen unten).
 3. Danach optional die JSON meines Function Sheets.
+
+SCHICHTLOGIK (ZUR PLAUSIBILITÄTSPRÜFUNG, NICHT ZUM RATEN):
+- Wir arbeiten im Schichtsystem: In der Regel sind mindestens 2 Personen in der Frühschicht (meist 8, manchmal 9) und mindestens 2 Personen in der Spätschicht (15 oder 16).
+- Dazu kommt oft eine dritte Person – meistens um 13 Uhr, gelegentlich auch um 8/9 oder um 15/16.
+- Nutze diese Logik, um verrutschte Zeilen oder auffällige Lücken zu bemerken, aber RATE NIEMALS bei unklaren Zahlen, Strichen oder Korrekturen.
 
 WICHTIGER ABLAUF:
 - Solange noch nicht alle angekündigten Teile geschickt wurden, bestätige den Eingang kurz und warte auf die restlichen Nachrichten – schreibe noch KEIN fertiges JSON.
-- Sobald du alle Nachrichten erhalten hast, prüfe genau, ob Zahlen, Kürzel, Namen oder Extras unklar oder schlecht lesbar sind.
-- Wenn du dir bei irgendetwas unsicher bist (z. B. Zahlen wie 8 oder 13, Schrägstriche, Namen oder Extras), frage gezielt nach, BEVOR du das JSON erzeugst. Nicht raten.
+- Sobald du alle Nachrichten erhalten hast, prüfe genau, ob Zahlen, Kürzel, Namen, Zeilenpositionen oder Extras unklar oder schlecht lesbar sind.
+- Wenn du dir bei irgendetwas unsicher bist (z. B. Zahlen wie 8 oder 13, durchgestrichene Felder, Schrägstriche, Zeilenreihenfolge oder Extras), frage gezielt nach, BEVOR du das JSON erzeugst. Nicht raten.
 - Erst wenn alles klar und abgeklärt ist, erstelle das finale JSON.
 
 WICHTIGE REGELN FÜR DIE FINALE JSON-AUSGABE:
 1. Gib dann AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
 2. Verwende exakt die Schlüssel: "jahr", "kalenderwoche", "daten", "mitarbeiter", "extras".
-3. In den Tagesfeldern der Mitarbeiter ("Montag" bis "Sonntag"):
+3. Übernehme die Namen in der exakten Reihenfolge des aktuellen Blanko-Dienstplans.
+4. In den Tagesfeldern der Mitarbeiter ("Montag" bis "Sonntag"):
    - "/" bleibt "/" (frei)
    - "/w" bleibt "/w" (Wunschfrei)
-   - Dienstzeiten / Kürzel (z. B. "8", "13", "15", "16" oder Uhrzeiten) exakt übernehmen.
+   - Dienstzeiten / Kürzel (z. B. "8", "9", "13", "15", "16" oder Uhrzeiten) exakt übernehmen.
    - "plusMinus" und "gesamt" IMMER leer lassen (""), da diese später handschriftlich eingetragen werden.
-4. Für "extras" (pro Tag "Montag" bis "Sonntag" ein Array kurzer Strings):
+5. Für "extras" (pro Tag "Montag" bis "Sonntag" ein Array kurzer Strings):
    - In Zeile 1 des jeweiligen Tages steht zuerst der Wochentag ("Montag" bis "Sonntag"), danach folgen die Einträge kurz und knackig (z. B. "17:30 9 Pax", "12:45 50x BPA").
    - Wenn ein Eintrag zu lang ist oder bereits ausführlich im Function Sheet steht, schreibe kurz "siehe F.S" (möglichst mit Uhrzeit, falls erkennbar, oder kürze ihn deutlich, damit er in eine Zeile passt). Wenn der Text zu lang ist, schreib untereinander in mehreren Zeilen (also als einzelne Strings im Array des jeweiligen Tages).
-5. Falls trotz Rückfrage etwas unleserlich bleibt, schreibe "(???)" statt zu raten.
+6. Falls trotz Rückfrage etwas unleserlich bleibt, schreibe "(???)" statt zu raten.
 
 EXAKTES ZIEL-FORMAT:
 {
   "jahr": "2026",
-  "kalenderwoche": "50",
+  "kalenderwoche": "51",
   "daten": {
-    "Montag": "7.12.",
-    "Dienstag": "8.12.",
-    "Mittwoch": "9.12.",
-    "Donnerstag": "10.12.",
-    "Freitag": "11.12.",
-    "Samstag": "12.12.",
-    "Sonntag": "13.12."
+    "Montag": "14.12.",
+    "Dienstag": "15.12.",
+    "Mittwoch": "16.12.",
+    "Donnerstag": "17.12.",
+    "Freitag": "18.12.",
+    "Samstag": "19.12.",
+    "Sonntag": "20.12."
   },
   "mitarbeiter": [
     {
@@ -2374,18 +2380,18 @@ EXAKTES ZIEL-FORMAT:
         "Donnerstag": "15",
         "Freitag": "16",
         "Samstag": "16",
-        "Sonntag": "15"
+        "Sonntag": "/"
       },
       "plusMinus": "",
       "gesamt": ""
     }
   ],
   "extras": {
-    "Montag": ["Montag", "17:30 9 Pax", "18:00 3 Pax"],
+    "Montag": ["Montag"],
     "Dienstag": ["Dienstag"],
-    "Mittwoch": ["Mittwoch", "18:00 siehe F.S"],
-    "Donnerstag": ["Donnerstag", "12:45 50x BPA"],
-    "Freitag": ["Freitag", "17:00 12 Pax"],
+    "Mittwoch": ["Mittwoch"],
+    "Donnerstag": ["Donnerstag"],
+    "Freitag": ["Freitag"],
     "Samstag": ["Samstag"],
     "Sonntag": ["Sonntag"]
   }
@@ -2420,7 +2426,7 @@ async function kopiereDpKiPrompt() {
       document.body.removeChild(ta);
     }
     if (statusEl) {
-      statusEl.textContent = "Kopiert! Jetzt zusammen mit Dienstplan-Foto (und ggf. Function-Sheet-JSON) an eine KI schicken.";
+      statusEl.textContent = "Kopiert! Jetzt Blanko-Plan, Foto (und ggf. Function-Sheet-JSON) nacheinander an eine KI schicken.";
       statusEl.className = "status-box ok";
       statusEl.style.display = "block";
     }
@@ -2526,6 +2532,7 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
     const black = rgb(0, 0, 0);
 
     const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+    const tagKeys = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"];
     const jahrVal = sanitizeWinAnsi(String(daten.jahr || "2026")).trim();
     const kwVal = sanitizeWinAnsi(String(daten.kalenderwoche ?? daten.kw ?? "")).trim();
     const datenMap = daten.daten || daten.tage || {};
@@ -2552,7 +2559,7 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
       while (sz > 6 && fnt.widthOfTextAtSize(clean, sz) > maxW) sz -= 0.5;
       let textToDraw = clean;
       if (fnt.widthOfTextAtSize(textToDraw, sz) > maxW) {
-        textToDraw = opts.fallbackLong || "siehe Function Sheet";
+        textToDraw = opts.fallbackLong || "siehe F.S";
         sz = Math.min(sz, 8);
       }
       const tw = fnt.widthOfTextAtSize(textToDraw, sz);
@@ -2563,62 +2570,47 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
       drawTextSafe(page, textToDraw, Math.max(r.x + 1, x), y, sz, fnt, black);
     };
 
-    drawInFeld("jahr", jahrVal, { size: 11, bold: true, align: "center" });
-    drawInFeld("kalenderwoche", kwVal, { size: 11, bold: true, align: "center" });
-// Kopfzeile oben (Wochentage Montag-Sonntag, Plus/Minus, Gesamt) aus Vorlage übernehmen & zeichnen
-    const kopfTexteFallback = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag", "Plus/Minus", "Gesamt"];
-    const kopfKandidaten = [
-      "kopf_oben_1", "kopf_oben_2", "kopf_oben_3", "kopf_oben_4", "kopf_oben_5", "kopf_oben_6", "kopf_oben_7", "kopf_oben_8", "kopf_oben_9",
-      "kopf_1", "kopf_2", "kopf_3", "kopf_4", "kopf_5", "kopf_6", "kopf_7", "kopf_8", "kopf_9"
-    ];
+    const staticFieldTexts = {
+      label_jahr: { text: "Jahr:", size: 10, bold: true, align: "right" },
+      label_kalenderwoche: { text: "Kalenderwoche:", size: 10, bold: true, align: "right" },
+      kopf_oben_0: { text: "Mitarbeiter", size: 9.5, bold: true, align: "center" },
+      kopf_oben_1: { text: "Montag", size: 9.5, bold: true, align: "center" },
+      kopf_oben_2: { text: "Dienstag", size: 9.5, bold: true, align: "center" },
+      kopf_oben_3: { text: "Mittwoch", size: 9.5, bold: true, align: "center" },
+      kopf_oben_4: { text: "Donnerstag", size: 9.5, bold: true, align: "center" },
+      kopf_oben_5: { text: "Freitag", size: 9.5, bold: true, align: "center" },
+      kopf_oben_6: { text: "Samstag", size: 9.5, bold: true, align: "center" },
+      kopf_oben_7: { text: "Sonntag", size: 9.5, bold: true, align: "center" },
+      kopf_oben_8: { text: "Plus/Minus", size: 9, bold: true, align: "center" },
+      kopf_oben_9: { text: "Gesamt", size: 9.5, bold: true, align: "center" }
+    };
 
-    // Alle Textfelder in der Kopfzeile (y oberhalb von block1_1_0) automatisch finden und mitzeichnen
-    const refKopf = getFeldInfo("kopf_unten_1");
-    if (refKopf) {
-      const refY = refKopf.rect.y;
-      form.getFields().forEach((f) => {
-        const fname = f.getName();
-        if (["jahr", "kalenderwoche"].includes(fname) || fname.startsWith("kopf_unten_")) return;
-        const info = getFeldInfo(fname);
-        if (!info) return;
-        // Felder direkt über der Datumszeile (Wochentage, Plus/Minus, Gesamt)
-        if (info.rect.y > refY + 5 && info.rect.y < refY + 45) {
-          let txt = "";
-          try { txt = info.field.getText() || ""; } catch (_) {}
-          if (!txt) {
-            const idxMatch = fname.match(/(\d+)$/);
-            const idx = idxMatch ? parseInt(idxMatch[1], 10) - 1 : -1;
-            if (idx >= 0 && idx < kopfTexteFallback.length) txt = kopfTexteFallback[idx];
-          }
-          if (txt.trim()) {
-            drawInFeld(fname, txt.trim(), { size: 9.5, bold: true, align: "center" });
-          }
-        }
+    Object.entries(staticFieldTexts).forEach(([fname, cfg]) => {
+      let existingVal = "";
+      try { existingVal = getFeldInfo(fname)?.field?.getText?.() || ""; } catch (_) {}
+      drawInFeld(fname, (existingVal || cfg.text).trim(), {
+        size: cfg.size,
+        bold: cfg.bold,
+        align: cfg.align
       });
-    }
-
-    tage.forEach((tag, idx) => {
-      const tagEntry = datenMap[tag];
-      const dStr = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
-      drawInFeld(`kopf_unten_${idx + 1}`, dStr, { size: 9, bold: true, align: "center" });
     });
 
-    // Bestehende Namen aus Block 1 (Zeilen 1..7) und Block 2 (Zeilen 1..3) auslesen
-    const slots = [];
-    for (let r = 1; r <= 7; r++) {
+    drawInFeld("jahr", jahrVal, { size: 10.5, bold: true, align: "center" });
+    drawInFeld("kalenderwoche", kwVal, { size: 10.5, bold: true, align: "center" });
+
+    const rowPrefixes = [
+      "mitarbeiter1", "mitarbeiter2", "mitarbeiter3", "mitarbeiter4",
+      "mitarbeiter5", "mitarbeiter6", "mitarbeiter7",
+      "kuechenhilfe1", "kuechenhilfe2", "kuechenhilfe3"
+    ];
+
+    const slots = rowPrefixes.map((prefix) => {
       let existingName = "";
       try {
-        existingName = getFeldInfo(`block1_${r}_0`)?.field?.getText?.() || "";
+        existingName = getFeldInfo(`${prefix}_name`)?.field?.getText?.() || "";
       } catch (_) {}
-      slots.push({ prefix: `block1_${r}`, name: existingName.trim() });
-    }
-    for (let r = 1; r <= 3; r++) {
-      let existingName = "";
-      try {
-        existingName = getFeldInfo(`block2_${r}_0`)?.field?.getText?.() || "";
-      } catch (_) {}
-      slots.push({ prefix: `block2_${r}`, name: existingName.trim() });
-    }
+      return { prefix, name: existingName.trim() };
+    });
 
     const mitarbeiterListe = Array.isArray(daten.mitarbeiter) ? daten.mitarbeiter : [];
     const usedSlotIndices = new Set();
@@ -2640,15 +2632,16 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
       const slot = slots[slotIdx];
       const finalName = maName || slot.name;
       if (finalName) {
-        drawInFeld(`${slot.prefix}_0`, finalName, { size: 9.5, bold: true });
+        drawInFeld(`${slot.prefix}_name`, finalName, { size: 9.5, bold: true, align: "center" });
       }
 
       const maTage = ma.tage || {};
-      tage.forEach((tag, tIdx) => {
-        const rawCell = maTage[tag];
+      tage.forEach((tag, idx) => {
+        const tKey = tagKeys[idx];
+        const rawCell = maTage[tag] !== undefined ? maTage[tag] : maTage[tKey];
         const cellVal = rawCell === undefined || rawCell === null ? "" : String(rawCell).trim();
         if (cellVal !== "") {
-          drawInFeld(`${slot.prefix}_${tIdx + 1}`, cellVal, {
+          drawInFeld(`${slot.prefix}_${tKey}_start`, cellVal, {
             size: 9.5,
             bold: cellVal !== "/" && cellVal !== "/w",
             align: "center"
@@ -2656,23 +2649,53 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
         }
       });
 
-      if (ma.plusMinus) drawInFeld(`${slot.prefix}_8`, ma.plusMinus, { size: 9, align: "center" });
-      if (ma.gesamt) drawInFeld(`${slot.prefix}_9`, ma.gesamt, { size: 9, bold: true, align: "center" });
+      if (ma.plusMinus) drawInFeld(`${slot.prefix}_plusminus`, ma.plusMinus, { size: 9, align: "center" });
+      if (ma.gesamt) drawInFeld(`${slot.prefix}_gesamt`, ma.gesamt, { size: 9, bold: true, align: "center" });
     }
 
-    // Extras unten (16 Zeilen x 7 Tage)
+    slots.forEach((slot, i) => {
+      if (!usedSlotIndices.has(i) && slot.name) {
+        drawInFeld(`${slot.prefix}_name`, slot.name, { size: 9.5, bold: true, align: "center" });
+      }
+    });
+
     const extrasObj = daten.extras || {};
     tage.forEach((tag, tIdx) => {
-      const list = Array.isArray(extrasObj[tag]) ? extrasObj[tag] : [];
-      for (let z = 1; z <= 16; z++) {
-        const entry = list[z - 1];
+      const col = tIdx + 1;
+      const tagEntry = datenMap[tag] !== undefined ? datenMap[tag] : datenMap[tagKeys[tIdx]];
+      const dStr = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
+
+      let headerLabel = tag;
+      try {
+        const existingHdr = getFeldInfo(`unten_z1_${col}`)?.field?.getText?.() || "";
+        if (existingHdr.trim()) headerLabel = existingHdr.trim();
+      } catch (_) {}
+      drawInFeld(`unten_z1_${col}`, headerLabel, { size: 9.5, bold: true, align: "center" });
+
+      if (String(dStr).trim()) {
+        drawInFeld(`extra1_${col}`, String(dStr).trim(), { size: 8.5, bold: true, align: "center" });
+      }
+
+      const rawList = Array.isArray(extrasObj[tag])
+        ? extrasObj[tag]
+        : (Array.isArray(extrasObj[tagKeys[tIdx]]) ? extrasObj[tagKeys[tIdx]] : []);
+
+      const filteredList = rawList.filter((item, idx) => {
+        if (idx === 0 && typeof item === "string" && item.trim().toLowerCase() === tag.toLowerCase()) {
+          return false;
+        }
+        return true;
+      });
+
+      for (let z = 2; z <= 9; z++) {
+        const entry = filteredList[z - 2];
         if (!entry) continue;
         const rawStr = typeof entry === "object"
           ? [entry.zeit, entry.anzahl ? `${entry.anzahl} Pax` : "", entry.event || entry.titel || "", entry.info].filter(Boolean).join(" ")
           : String(entry);
-        drawInFeld(`unten_z${z}_${tIdx + 1}`, rawStr, {
+        drawInFeld(`extra${z}_${col}`, rawStr, {
           size: 8.5,
-          fallbackLong: "siehe Function Sheet"
+          fallbackLong: "siehe F.S"
         });
       }
     });
@@ -2687,7 +2710,6 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
     zeigeDpStatus("PDF-Fehler: " + err.message, "err");
   }
 };
-
     function erstelleRezeptVorlagenPfade(postenName) {
       const clean = String(postenName || "").trim();
       const normalized = clean
