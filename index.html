@@ -2327,11 +2327,19 @@ window.erstelleInventurPdf = async (daten = {}, isBlanko = false) => {
 };
 
 const DP_KI_PROMPT = `Du bist ein Küchen-Assistent für das Restaurant „Haus der 100 Biere“.
-Auf dem Foto siehst du unseren handschriftlichen Wochen-Dienstplan (Schichten, / für frei, /w für Wunschfrei und Extras unten). Optional gebe ich dir zusätzlich die JSON meines Function Sheets mit.
-Deine Aufgabe: Übertrage Jahr, Kalenderwoche, Daten, Mitarbeiter-Schichten und Extras in ein valides JSON-Objekt für unseren Dienstplan.
+Ich schicke dir meine Unterlagen in mehreren separaten Nachrichten nacheinander:
+1. Zuerst den Blanko-Dienstplan (Referenz für Namen, Zeilenreihenfolge und Struktur).
+2. Danach das Foto vom handschriftlichen Wochen-Dienstplan (Schichten, / für frei, /w für Wunschfrei und Extras unten).
+3. Danach optional die JSON meines Function Sheets.
 
-WICHTIGE REGELN FÜR DIE AUSGABE:
-1. Gib AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
+WICHTIGER ABLAUF:
+- Solange noch nicht alle angekündigten Teile geschickt wurden, bestätige den Eingang kurz und warte auf die restlichen Nachrichten – schreibe noch KEIN fertiges JSON.
+- Sobald du alle Nachrichten erhalten hast, prüfe genau, ob Zahlen, Kürzel, Namen oder Extras unklar oder schlecht lesbar sind.
+- Wenn du dir bei irgendetwas unsicher bist (z. B. Zahlen wie 8 oder 13, Schrägstriche, Namen oder Extras), frage gezielt nach, BEVOR du das JSON erzeugst. Nicht raten.
+- Erst wenn alles klar und abgeklärt ist, erstelle das finale JSON.
+
+WICHTIGE REGELN FÜR DIE FINALE JSON-AUSGABE:
+1. Gib dann AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
 2. Verwende exakt die Schlüssel: "jahr", "kalenderwoche", "daten", "mitarbeiter", "extras".
 3. In den Tagesfeldern der Mitarbeiter ("Montag" bis "Sonntag"):
    - "/" bleibt "/" (frei)
@@ -2339,9 +2347,9 @@ WICHTIGE REGELN FÜR DIE AUSGABE:
    - Dienstzeiten / Kürzel (z. B. "8", "13", "15", "16" oder Uhrzeiten) exakt übernehmen.
    - "plusMinus" und "gesamt" IMMER leer lassen (""), da diese später handschriftlich eingetragen werden.
 4. Für "extras" (pro Tag "Montag" bis "Sonntag" ein Array kurzer Strings):
-   - Kurz und knackig halten (z. B. "17:30 9 Pax", "12:45 50x BPA").
-   - Wenn ein Eintrag zu lang ist oder bereits ausführlich im Function Sheet steht, schreibe kurz "siehe Function Sheet" (oder kürze ihn deutlich, damit er in eine Zeile passt).
-5. Wenn etwas unleserlich ist, schreibe "(unleserlich?)" statt zu raten.
+   - In Zeile 1 des jeweiligen Tages steht zuerst der Wochentag ("Montag" bis "Sonntag"), danach folgen die Einträge kurz und knackig (z. B. "17:30 9 Pax", "12:45 50x BPA").
+   - Wenn ein Eintrag zu lang ist oder bereits ausführlich im Function Sheet steht, schreibe kurz "siehe F.S" (möglichst mit Uhrzeit, falls erkennbar, oder kürze ihn deutlich, damit er in eine Zeile passt). Wenn der Text zu lang ist, schreib untereinander in mehreren Zeilen (also als einzelne Strings im Array des jeweiligen Tages).
+5. Falls trotz Rückfrage etwas unleserlich bleibt, schreibe "(???)" statt zu raten.
 
 EXAKTES ZIEL-FORMAT:
 {
@@ -2373,13 +2381,13 @@ EXAKTES ZIEL-FORMAT:
     }
   ],
   "extras": {
-    "Montag": ["17:30 9 Pax", "18:00 3 Pax"],
-    "Dienstag": [],
-    "Mittwoch": ["siehe Function Sheet"],
-    "Donnerstag": ["12:45 50x BPA"],
-    "Freitag": ["17:00 12 Pax"],
-    "Samstag": [],
-    "Sonntag": []
+    "Montag": ["Montag", "17:30 9 Pax", "18:00 3 Pax"],
+    "Dienstag": ["Dienstag"],
+    "Mittwoch": ["Mittwoch", "18:00 siehe F.S"],
+    "Donnerstag": ["Donnerstag", "12:45 50x BPA"],
+    "Freitag": ["Freitag", "17:00 12 Pax"],
+    "Samstag": ["Samstag"],
+    "Sonntag": ["Sonntag"]
   }
 }`;
 
