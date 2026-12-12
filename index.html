@@ -2398,6 +2398,360 @@ EXAKTES ZIEL-FORMAT:
   }
 }`;
 
+function zeigeDpStatus(text, typ = "ok") {
+  const box = document.getElementById("dpStatusBox");
+  if (!box) return;
+  box.textContent = text;
+  box.style.display = "block";
+  box.className = "status-box " + (typ === "ok" ? "ok" : typ === "err" ? "err" : "");
+}
+
+function fuelleDpPromptBox() {
+  const box = document.getElementById("dp-ki-prompt-text");
+  if (box) {
+    box.textContent = DP_KI_PROMPT;
+  }
+}
+
+async function kopiereDpKiPrompt() {
+  const statusEl = document.getElementById("dp-copy-status") || document.getElementById("dpStatusBox");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(DP_KI_PROMPT);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = DP_KI_PROMPT;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    if (statusEl) {
+      statusEl.textContent = "Kopiert! Jetzt Blanko-Plan, Foto (und ggf. Function-Sheet-JSON) nacheinander an eine KI schicken.";
+      statusEl.className = "status-box ok";
+      statusEl.style.display = "block";
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = "Kopieren fehlgeschlagen – bitte Text unten manuell markieren.";
+      statusEl.className = "status-box err";
+      statusEl.style.display = "block";
+    }
+  }
+}
+
+function parseDienstplanJsonText(rawText) {
+  let cleaned = String(rawText || "")
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .replace(/[\u201C\u201D\u201E]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim();
+
+  if (!cleaned) {
+    throw new Error("Bitte zuerst JSON einfügen oder eine JSON-Datei wählen.");
+  }
+
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
+
+  cleaned = cleaned.replace(/,\s*([}\]])/g, "$1");
+
+  const obj = JSON.parse(cleaned);
+  if (!obj || typeof obj !== "object") {
+    throw new Error("Ungültiges JSON-Format.");
+  }
+  return obj;
+}
+
+window.handleDpTextCreate = async () => {
+  try {
+    const ta = document.getElementById("dpJsonInput");
+    const daten = parseDienstplanJsonText(ta ? ta.value : "");
+    await window.erstelleDienstplanPdf(daten, false);
+  } catch (err) {
+    zeigeDpStatus("JSON-Fehler: " + err.message, "err");
+  }
+};
+
+window.handleDpFileUpload = async (event) => {
+  try {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const ta = document.getElementById("dpJsonInput");
+    if (ta) ta.value = text;
+    const daten = parseDienstplanJsonText(text);
+    await window.erstelleDienstplanPdf(daten, false);
+  } catch (err) {
+    zeigeDpStatus("Datei-Fehler: " + err.message, "err");
+  } finally {
+    if (event && event.target) event.target.value = "";
+  }
+};
+
+window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
+  try {
+    if (!window.PDFLib) {
+      throw new Error("PDF-Lib nicht geladen.");
+    }
+
+    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+    const vorlagenPfade = [
+      "vorlagen/dienstplan/dienstplan.pdf",
+      "./vorlagen/dienstplan/dienstplan.pdf",
+      "dienstplan.pdf"
+    ];
+
+    let templateBytes = null;
+    let usedPath = "";
+    for (const pfad of vorlagenPfade) {
+      try {
+        const resp = await fetch(pfad, { cache: "no-store" });
+        if (resp.ok) {
+          const buf = await resp.arrayBuffer();
+          if (buf && buf.byteLength > 100) {
+            templateBytes = buf;
+            usedPath = pfad;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!templateBytes) {
+      throw new Error(`Dienstplan-Vorlage nicht gefunden (${vorlagenPfade.join(", ")}).`);
+    }
+
+    if (isBlanko) {
+      const blankDoc = await PDFDocument.load(templateBytes);
+      blankDoc.setTitle("Dienstplan Blanko");
+      const blankBytes = await blankDoc.save();
+      ladeFsPdfHerunter(blankBytes, "Dienstplan_Blanko.pdf");
+      zeigeDpStatus(`Fertig: "Dienstplan_Blanko.pdf" wurde aus "${usedPath}" erstellt.`, "ok");
+      return;
+    }
+
+    if (!daten || typeof daten !== "object") {
+      throw new Error("Keine gültigen Dienstplan-Daten übergeben.");
+    }
+
+    const pdfDoc = await PDFDocument.load(templateBytes);
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const form = pdfDoc.getForm();
+    const page = pdfDoc.getPages()[0];
+    const black = rgb(0, 0, 0);
+
+    const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+    const kurzTage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+    const tagKeys = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"];
+    const jahrVal = sanitizeWinAnsi(String(daten.jahr || "2026")).trim();
+    const kwVal = sanitizeWinAnsi(String(daten.kalenderwoche ?? daten.kw ?? "")).trim();
+    const datenMap = (daten.daten && typeof daten.daten === "object")
+      ? daten.daten
+      : ((daten.tage && typeof daten.tage === "object") ? daten.tage : {});
+
+    const getFeldInfo = (name) => {
+      try {
+        const f = form.getTextField(name);
+        const widgets = f.acroField.getWidgets();
+        if (!widgets || !widgets.length) return null;
+        return { field: f, rect: widgets[0].getRectangle() };
+      } catch (_) {
+        return null;
+      }
+    };
+
+    const drawInFeld = (name, val, opts = {}) => {
+      const info = getFeldInfo(name);
+      if (!info) return;
+      const clean = sanitizeWinAnsi(String(val ?? "")).trim();
+      if (!clean) return;
+      const r = info.rect;
+      if (!r || r.width <= 1 || r.height <= 1) return;
+
+      const fnt = opts.bold ? fontBold : fontRegular;
+      const maxW = Math.max(8, r.width - 6);
+      let sz = opts.size || 9.5;
+      while (sz > 6 && fnt.widthOfTextAtSize(clean, sz) > maxW) sz -= 0.5;
+      let textToDraw = clean;
+      if (fnt.widthOfTextAtSize(textToDraw, sz) > maxW) {
+        textToDraw = opts.fallbackLong || "siehe F.S";
+        sz = Math.min(sz, 8);
+      }
+      const tw = fnt.widthOfTextAtSize(textToDraw, sz);
+      let x = r.x + 3;
+      if (opts.align === "center") x = r.x + (r.width - tw) / 2;
+      else if (opts.align === "right") x = r.x + r.width - 3 - tw;
+      const y = r.y + (r.height - sz) / 2 + 1;
+      drawTextSafe(page, textToDraw, Math.max(r.x + 1, x), y, sz, fnt, black);
+    };
+
+    const formatTagDatumKurz = (rawDatum, idx) => {
+      const kurz = kurzTage[idx];
+      const d = String(rawDatum || "").trim();
+      if (!d) return kurz;
+      const ohnePrefix = d.replace(/^(mo|di|mi|do|fr|sa|so|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)[a-z]*\.?\s*/i, "").trim();
+      return ohnePrefix ? `${kurz} ${ohnePrefix}` : kurz;
+    };
+
+    const staticFieldTexts = {
+      label_jahr: { text: "Jahr:", size: 10, bold: true, align: "right" },
+      label_kalenderwoche: { text: "Kalenderwoche:", size: 10, bold: true, align: "right" },
+      kopf_oben_0: { text: "Mitarbeiter", size: 9.5, bold: true, align: "center" },
+      kopf_oben_8: { text: "Plus/Minus", size: 9, bold: true, align: "center" },
+      kopf_oben_9: { text: "Gesamt", size: 9.5, bold: true, align: "center" }
+    };
+
+    Object.entries(staticFieldTexts).forEach(([fname, cfg]) => {
+      let existingVal = "";
+      try { existingVal = getFeldInfo(fname)?.field?.getText?.() || ""; } catch (_) {}
+      drawInFeld(fname, (existingVal || cfg.text).trim(), {
+        size: cfg.size,
+        bold: cfg.bold,
+        align: cfg.align
+      });
+    });
+
+    tage.forEach((tag, idx) => {
+      const tagEntry = datenMap[tag] !== undefined ? datenMap[tag] : datenMap[tagKeys[idx]];
+      const rawDatum = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
+      const headerText = formatTagDatumKurz(rawDatum, idx);
+      drawInFeld(`kopf_oben_${idx + 1}`, headerText, { size: 9, bold: true, align: "center" });
+    });
+
+    drawInFeld("jahr", jahrVal, { size: 10.5, bold: true, align: "center" });
+    drawInFeld("kalenderwoche", kwVal, { size: 10.5, bold: true, align: "center" });
+
+    const rowPrefixes = [
+      "mitarbeiter1", "mitarbeiter2", "mitarbeiter3", "mitarbeiter4",
+      "mitarbeiter5", "mitarbeiter6", "mitarbeiter7",
+      "kuechenhilfe1", "kuechenhilfe2", "kuechenhilfe3"
+    ];
+
+    const slots = rowPrefixes.map((prefix) => {
+      let existingName = "";
+      try {
+        existingName = getFeldInfo(`${prefix}_name`)?.field?.getText?.() || "";
+      } catch (_) {}
+      return { prefix, name: existingName.trim() };
+    });
+
+    const mitarbeiterListe = Array.isArray(daten.mitarbeiter) ? daten.mitarbeiter : [];
+    const usedSlotIndices = new Set();
+
+    for (const ma of mitarbeiterListe) {
+      if (!ma || typeof ma !== "object") continue;
+      const maName = sanitizeWinAnsi(String(ma.name || "")).trim();
+      let slotIdx = slots.findIndex(
+        (s, i) => !usedSlotIndices.has(i) && s.name && maName && s.name.toLowerCase() === maName.toLowerCase()
+      );
+      if (slotIdx === -1) {
+        slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i) && !s.name);
+      }
+      if (slotIdx === -1) {
+        slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i));
+      }
+      if (slotIdx === -1) continue;
+      usedSlotIndices.add(slotIdx);
+
+      const slot = slots[slotIdx];
+      const finalName = maName || slot.name;
+      if (finalName) {
+        drawInFeld(`${slot.prefix}_name`, finalName, { size: 9.5, bold: true, align: "center" });
+      }
+
+      const maTage = (ma.tage && typeof ma.tage === "object") ? ma.tage : {};
+      tage.forEach((tag, idx) => {
+        const tKey = tagKeys[idx];
+        const rawCell = maTage[tag] !== undefined ? maTage[tag] : maTage[tKey];
+        const cellVal = rawCell === undefined || rawCell === null ? "" : String(rawCell).trim();
+        if (cellVal !== "") {
+          drawInFeld(`${slot.prefix}_${tKey}_start`, cellVal, {
+            size: 9.5,
+            bold: cellVal !== "/" && cellVal !== "/w",
+            align: "center"
+          });
+        }
+      });
+
+      if (ma.plusMinus) drawInFeld(`${slot.prefix}_plusminus`, ma.plusMinus, { size: 9, align: "center" });
+      if (ma.gesamt) drawInFeld(`${slot.prefix}_gesamt`, ma.gesamt, { size: 9, bold: true, align: "center" });
+    }
+
+    slots.forEach((slot, i) => {
+      if (!usedSlotIndices.has(i) && slot.name) {
+        drawInFeld(`${slot.prefix}_name`, slot.name, { size: 9.5, bold: true, align: "center" });
+      }
+    });
+
+    const extrasObj = (daten.extras && typeof daten.extras === "object") ? daten.extras : {};
+    tage.forEach((tag, tIdx) => {
+      const col = tIdx + 1;
+      const tagEntry = datenMap[tag] !== undefined ? datenMap[tag] : datenMap[tagKeys[tIdx]];
+      const rawDatum = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
+      const kurzDatum = formatTagDatumKurz(rawDatum, tIdx);
+
+      let headerLabel = tag;
+      try {
+        const existingHdr = getFeldInfo(`unten_z1_${col}`)?.field?.getText?.() || "";
+        if (existingHdr.trim()) headerLabel = existingHdr.trim();
+      } catch (_) {}
+      drawInFeld(`unten_z1_${col}`, headerLabel, { size: 9.5, bold: true, align: "center" });
+
+      if (kurzDatum) {
+        drawInFeld(`extra1_${col}`, kurzDatum, { size: 8.5, bold: true, align: "center" });
+      }
+
+      const rawList = Array.isArray(extrasObj[tag])
+        ? extrasObj[tag]
+        : (Array.isArray(extrasObj[tagKeys[tIdx]]) ? extrasObj[tagKeys[tIdx]] : []);
+
+      const filteredList = rawList.filter((item, idx) => {
+        if (idx === 0 && typeof item === "string") {
+          const low = item.trim().toLowerCase();
+          if (
+            low === tag.toLowerCase() ||
+            low === kurzTage[tIdx].toLowerCase() ||
+            low === kurzDatum.toLowerCase()
+          ) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      for (let z = 2; z <= 9; z++) {
+        const entry = filteredList[z - 2];
+        if (!entry) continue;
+        const rawStr = typeof entry === "object"
+          ? [entry.zeit, entry.anzahl ? `${entry.anzahl} Pax` : "", entry.event || entry.titel || "", entry.info].filter(Boolean).join(" ")
+          : String(entry);
+        drawInFeld(`extra${z}_${col}`, rawStr, {
+          size: 8.5,
+          fallbackLong: "siehe F.S"
+        });
+      }
+    });
+
+    bereinigeAcroFormNachZeichnen(pdfDoc, form, page);
+
+    const outBytes = await pdfDoc.save();
+    const dateiName = `Dienstplan_KW${kwVal || "XX"}_${jahrVal || "2026"}.pdf`;
+    ladeFsPdfHerunter(outBytes, dateiName);
+    zeigeDpStatus(`Fertig: "${dateiName}" wurde aus "${usedPath}" erstellt.`, "ok");
+  } catch (err) {
+    zeigeDpStatus("PDF-Fehler: " + err.message, "err");
+  }
+};
+
+
 window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
   try {
     if (!window.PDFLib) {
