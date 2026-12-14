@@ -24,5 +24,17 @@ const MENUE_DOKUMENTE = [
         }
       }
     ]
+  },
+ {
+    id: "17.12.26_35_PAX",
+    datei: "docs/menue/17.12.26_35_PAX.pdf",
+    version: "2",
+    titel: { de: "17.12.26_35_PAX", en: "17.12.26_35_PAX" },
+    hinweis: {
+      de: "17.12.26_35_PAX",
+      en: "17.12.26_35_PAX"
+    },
+    
+    ]
   }
 ];
