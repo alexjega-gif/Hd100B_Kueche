@@ -25,16 +25,19 @@ const MENUE_DOKUMENTE = [
       }
     ]
   },
- {
-    id: "17.12.26_35_PAX",
+  {
+    id: "menue_17_12_26_35_pax",
     datei: "docs/menue/17.12.26_35_PAX.pdf",
-    version: "2",
-    titel: { de: "17.12.26_35_PAX", en: "17.12.26_35_PAX" },
-    hinweis: {
-      de: "17.12.26_35_PAX",
-      en: "17.12.26_35_PAX"
+    version: "1",
+    titel: {
+      de: "Menü 17.12.26 | 35 PAX",
+      en: "Menu 17.12.26 | 35 PAX"
     },
-    
-    ]
+    hinweis: {
+      de: "Vorspeisenplatte (Antipasti, Spieße etc.) | 10x 1/2 Ente, 9x Gänsekeule, 11x Rindergulasch, 2x Mediterrane Gemüsepfanne, 3x Grünkohlteller | 15x Kaiserschmarrn, 12x Gebackener Apfelstrudel",
+      en: "Starter platter (antipasti, skewers etc.) | 10x 1/2 duck, 9x goose leg, 11x beef goulash, 2x Mediterranean vegetable pan, 3x kale plate | 15x Kaiserschmarrn, 12x Baked apple strudel"
+    },
+    rezepte: []
   }
 ];
+
