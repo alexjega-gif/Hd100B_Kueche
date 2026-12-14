@@ -781,6 +781,7 @@
   <script src="data/rezepte.js"></script>
   <script src="data/dokumente.js?v=20261210"></script>
   <script src="data/menue.js"></script>
+  <script src="data/aktuelles.js?v=20261214"></script>
 
   <script>
     if (window.location.protocol !== "file:") {
@@ -792,18 +793,7 @@
 
     const SPEISEKARTE_URL = "https://100biere.de/speisekarte/";
 
-    const AKTUELLES_DOKUMENT = {
-      titel: {
-        de: "Aktuelles",
-        en: "Current"
-      },
-      hinweis: {
-        de: "Aktuelles Dokument öffnen",
-        en: "Open current document"
-      },
-      datei: "docs/aktuelles/aktuelles.pdf",
-      version: "1"
-    };
+    
 
     window.openAktuellesDoc = () => {
       const rawDatei = String((AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.datei) || "").trim();
