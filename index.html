@@ -792,6 +792,32 @@
 
     const SPEISEKARTE_URL = "https://100biere.de/speisekarte/";
 
+    const AKTUELLES_DOKUMENT = {
+      titel: {
+        de: "Aktuelles",
+        en: "Current"
+      },
+      hinweis: {
+        de: "Aktuelles Dokument öffnen",
+        en: "Open current document"
+      },
+      datei: "docs/aktuelles/aktuelles.pdf",
+      version: "1"
+    };
+
+    window.openAktuellesDoc = () => {
+      const rawDatei = String((AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.datei) || "").trim();
+      if (!rawDatei) return;
+      const basePdfUrl = encodeURI(rawDatei.replace(/^\/+/, ""));
+      const ver = AKTUELLES_DOKUMENT.version
+        ? encodeURIComponent(String(AKTUELLES_DOKUMENT.version))
+        : "";
+      const pdfUrl = ver
+        ? `${basePdfUrl}${basePdfUrl.includes("?") ? "&" : "?"}v=${ver}`
+        : basePdfUrl;
+      window.open(pdfUrl, "_blank", "noopener");
+    };
+
     const LIEFERANTEN_LISTE = (typeof LIEFERANTEN !== "undefined" && Array.isArray(LIEFERANTEN))
       ? LIEFERANTEN
       : [];
@@ -1111,6 +1137,18 @@
         ? MENUE_DOKUMENTE.length
         : 0;
 
+      const rawAktuellesDatei = String((AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.datei) || "").trim();
+      const aktuellesBaseUrl = rawAktuellesDatei ? encodeURI(rawAktuellesDatei.replace(/^\/+/, "")) : "";
+      const aktuellesVer = AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.version
+        ? encodeURIComponent(String(AKTUELLES_DOKUMENT.version))
+        : "";
+      const aktuellesUrl = aktuellesBaseUrl
+        ? (aktuellesVer ? `${aktuellesBaseUrl}${aktuellesBaseUrl.includes("?") ? "&" : "?"}v=${aktuellesVer}` : aktuellesBaseUrl)
+        : "";
+      const aktuellesFileName = rawAktuellesDatei ? rawAktuellesDatei.split("/").pop() : "aktuelles.pdf";
+      const aktuellesTitle = t(AKTUELLES_DOKUMENT.titel) || "Aktuelles";
+      const aktuellesSub = t(AKTUELLES_DOKUMENT.hinweis) || "";
+
       return `
         <div class="grid-2">
           <div class="clean-card" onclick="openRecipes()" style="padding:20px;">
@@ -1150,6 +1188,19 @@
                 <p class="clean-card-sub" style="margin-top:4px;">${ui.cardOrdersSub}${orderCount ? ` · ${orderCount}` : ""}</p>
               </div>
               <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="clean-card pink" onclick="openAktuellesDoc()" style="padding:20px; margin-top:14px;">
+          <div class="clean-card-row">
+            <div>
+              <h2 class="clean-card-title" style="color:#fcd34d; font-size:1.2rem;">${aktuellesTitle}</h2>
+              ${aktuellesSub ? `<p class="clean-card-sub" style="margin-top:4px;">${aktuellesSub}</p>` : ""}
+            </div>
+            <div class="card-actions no-print" onclick="event.stopPropagation()">
+              ${aktuellesUrl ? `<a class="btn btn-primary btn-sm" href="${aktuellesUrl}" target="_blank" rel="noopener">${ui.openPdf}</a>` : ""}
+              ${aktuellesBaseUrl ? `<a class="btn btn-sm" href="${aktuellesBaseUrl}" download="${aktuellesFileName}">${ui.downloadPdf}</a>` : ""}
             </div>
           </div>
         </div>
@@ -2752,251 +2803,7 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
 };
 
 
-window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
-  try {
-    if (!window.PDFLib) {
-      throw new Error("PDF-Lib nicht geladen.");
-    }
 
-    const { PDFDocument, StandardFonts, rgb } = PDFLib;
-    const vorlagenPfade = [
-      "vorlagen/dienstplan/dienstplan.pdf",
-      "./vorlagen/dienstplan/dienstplan.pdf",
-      "dienstplan.pdf"
-    ];
-
-    let templateBytes = null;
-    let usedPath = "";
-    for (const pfad of vorlagenPfade) {
-      try {
-        const resp = await fetch(pfad, { cache: "no-store" });
-        if (resp.ok) {
-          const buf = await resp.arrayBuffer();
-          if (buf && buf.byteLength > 100) {
-            templateBytes = buf;
-            usedPath = pfad;
-            break;
-          }
-        }
-      } catch (_) {}
-    }
-
-    if (!templateBytes) {
-      throw new Error(`Dienstplan-Vorlage nicht gefunden (${vorlagenPfade.join(", ")}).`);
-    }
-
-    if (isBlanko) {
-      const blankDoc = await PDFDocument.load(templateBytes);
-      blankDoc.setTitle("Dienstplan Blanko");
-      const blankBytes = await blankDoc.save();
-      ladeFsPdfHerunter(blankBytes, "Dienstplan_Blanko.pdf");
-      zeigeDpStatus(`Fertig: "Dienstplan_Blanko.pdf" wurde aus "${usedPath}" erstellt.`, "ok");
-      return;
-    }
-
-    const pdfDoc = await PDFDocument.load(templateBytes);
-    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const form = pdfDoc.getForm();
-    const page = pdfDoc.getPages()[0];
-    const black = rgb(0, 0, 0);
-
-    const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-    const kurzTage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-    const tagKeys = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"];
-    const jahrVal = sanitizeWinAnsi(String(daten.jahr || "2026")).trim();
-    const kwVal = sanitizeWinAnsi(String(daten.kalenderwoche ?? daten.kw ?? "")).trim();
-    const datenMap = daten.daten || daten.tage || {};
-
-    const getFeldInfo = (name) => {
-      try {
-        const f = form.getTextField(name);
-        const w = f.acroField.getWidgets()[0];
-        return { field: f, rect: w.getRectangle() };
-      } catch (_) {
-        return null;
-      }
-    };
-
-    const drawInFeld = (name, val, opts = {}) => {
-      const info = getFeldInfo(name);
-      if (!info) return;
-      const clean = sanitizeWinAnsi(String(val ?? "")).trim();
-      if (!clean) return;
-      const r = info.rect;
-      const fnt = opts.bold ? fontBold : fontRegular;
-      const maxW = Math.max(8, r.width - 6);
-      let sz = opts.size || 9.5;
-      while (sz > 6 && fnt.widthOfTextAtSize(clean, sz) > maxW) sz -= 0.5;
-      let textToDraw = clean;
-      if (fnt.widthOfTextAtSize(textToDraw, sz) > maxW) {
-        textToDraw = opts.fallbackLong || "siehe F.S";
-        sz = Math.min(sz, 8);
-      }
-      const tw = fnt.widthOfTextAtSize(textToDraw, sz);
-      let x = r.x + 3;
-      if (opts.align === "center") x = r.x + (r.width - tw) / 2;
-      else if (opts.align === "right") x = r.x + r.width - 3 - tw;
-      const y = r.y + (r.height - sz) / 2 + 1;
-      drawTextSafe(page, textToDraw, Math.max(r.x + 1, x), y, sz, fnt, black);
-    };
-
-    const formatTagDatumKurz = (rawDatum, idx) => {
-      const kurz = kurzTage[idx];
-      const d = String(rawDatum || "").trim();
-      if (!d) return kurz;
-      const ohnePrefix = d.replace(/^(mo|di|mi|do|fr|sa|so|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)[a-z]*\.?\s*/i, "").trim();
-      return ohnePrefix ? `${kurz} ${ohnePrefix}` : kurz;
-    };
-
-    const staticFieldTexts = {
-      label_jahr: { text: "Jahr:", size: 10, bold: true, align: "right" },
-      label_kalenderwoche: { text: "Kalenderwoche:", size: 10, bold: true, align: "right" },
-      kopf_oben_0: { text: "Mitarbeiter", size: 9.5, bold: true, align: "center" },
-      kopf_oben_8: { text: "Plus/Minus", size: 9, bold: true, align: "center" },
-      kopf_oben_9: { text: "Gesamt", size: 9.5, bold: true, align: "center" }
-    };
-
-    Object.entries(staticFieldTexts).forEach(([fname, cfg]) => {
-      let existingVal = "";
-      try { existingVal = getFeldInfo(fname)?.field?.getText?.() || ""; } catch (_) {}
-      drawInFeld(fname, (existingVal || cfg.text).trim(), {
-        size: cfg.size,
-        bold: cfg.bold,
-        align: cfg.align
-      });
-    });
-
-    tage.forEach((tag, idx) => {
-      const tagEntry = datenMap[tag] !== undefined ? datenMap[tag] : datenMap[tagKeys[idx]];
-      const rawDatum = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
-      const headerText = formatTagDatumKurz(rawDatum, idx);
-      drawInFeld(`kopf_oben_${idx + 1}`, headerText, { size: 9, bold: true, align: "center" });
-    });
-
-    drawInFeld("jahr", jahrVal, { size: 10.5, bold: true, align: "center" });
-    drawInFeld("kalenderwoche", kwVal, { size: 10.5, bold: true, align: "center" });
-
-    const rowPrefixes = [
-      "mitarbeiter1", "mitarbeiter2", "mitarbeiter3", "mitarbeiter4",
-      "mitarbeiter5", "mitarbeiter6", "mitarbeiter7",
-      "kuechenhilfe1", "kuechenhilfe2", "kuechenhilfe3"
-    ];
-
-    const slots = rowPrefixes.map((prefix) => {
-      let existingName = "";
-      try {
-        existingName = getFeldInfo(`${prefix}_name`)?.field?.getText?.() || "";
-      } catch (_) {}
-      return { prefix, name: existingName.trim() };
-    });
-
-    const mitarbeiterListe = Array.isArray(daten.mitarbeiter) ? daten.mitarbeiter : [];
-    const usedSlotIndices = new Set();
-
-    for (const ma of mitarbeiterListe) {
-      const maName = sanitizeWinAnsi(String(ma.name || "")).trim();
-      let slotIdx = slots.findIndex(
-        (s, i) => !usedSlotIndices.has(i) && s.name && maName && s.name.toLowerCase() === maName.toLowerCase()
-      );
-      if (slotIdx === -1) {
-        slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i) && !s.name);
-      }
-      if (slotIdx === -1) {
-        slotIdx = slots.findIndex((s, i) => !usedSlotIndices.has(i));
-      }
-      if (slotIdx === -1) continue;
-      usedSlotIndices.add(slotIdx);
-
-      const slot = slots[slotIdx];
-      const finalName = maName || slot.name;
-      if (finalName) {
-        drawInFeld(`${slot.prefix}_name`, finalName, { size: 9.5, bold: true, align: "center" });
-      }
-
-      const maTage = ma.tage || {};
-      tage.forEach((tag, idx) => {
-        const tKey = tagKeys[idx];
-        const rawCell = maTage[tag] !== undefined ? maTage[tag] : maTage[tKey];
-        const cellVal = rawCell === undefined || rawCell === null ? "" : String(rawCell).trim();
-        if (cellVal !== "") {
-          drawInFeld(`${slot.prefix}_${tKey}_start`, cellVal, {
-            size: 9.5,
-            bold: cellVal !== "/" && cellVal !== "/w",
-            align: "center"
-          });
-        }
-      });
-
-      if (ma.plusMinus) drawInFeld(`${slot.prefix}_plusminus`, ma.plusMinus, { size: 9, align: "center" });
-      if (ma.gesamt) drawInFeld(`${slot.prefix}_gesamt`, ma.gesamt, { size: 9, bold: true, align: "center" });
-    }
-
-    slots.forEach((slot, i) => {
-      if (!usedSlotIndices.has(i) && slot.name) {
-        drawInFeld(`${slot.prefix}_name`, slot.name, { size: 9.5, bold: true, align: "center" });
-      }
-    });
-
-    const extrasObj = daten.extras || {};
-    tage.forEach((tag, tIdx) => {
-      const col = tIdx + 1;
-      const tagEntry = datenMap[tag] !== undefined ? datenMap[tag] : datenMap[tagKeys[tIdx]];
-      const rawDatum = typeof tagEntry === "object" && tagEntry !== null ? (tagEntry.datum || "") : (tagEntry || "");
-      const kurzDatum = formatTagDatumKurz(rawDatum, tIdx);
-
-      let headerLabel = tag;
-      try {
-        const existingHdr = getFeldInfo(`unten_z1_${col}`)?.field?.getText?.() || "";
-        if (existingHdr.trim()) headerLabel = existingHdr.trim();
-      } catch (_) {}
-      drawInFeld(`unten_z1_${col}`, headerLabel, { size: 9.5, bold: true, align: "center" });
-
-      if (kurzDatum) {
-        drawInFeld(`extra1_${col}`, kurzDatum, { size: 8.5, bold: true, align: "center" });
-      }
-
-      const rawList = Array.isArray(extrasObj[tag])
-        ? extrasObj[tag]
-        : (Array.isArray(extrasObj[tagKeys[tIdx]]) ? extrasObj[tagKeys[tIdx]] : []);
-
-      const filteredList = rawList.filter((item, idx) => {
-        if (idx === 0 && typeof item === "string") {
-          const low = item.trim().toLowerCase();
-          if (
-            low === tag.toLowerCase() ||
-            low === kurzTage[tIdx].toLowerCase() ||
-            low === kurzDatum.toLowerCase()
-          ) {
-            return false;
-          }
-        }
-        return true;
-      });
-
-      for (let z = 2; z <= 9; z++) {
-        const entry = filteredList[z - 2];
-        if (!entry) continue;
-        const rawStr = typeof entry === "object"
-          ? [entry.zeit, entry.anzahl ? `${entry.anzahl} Pax` : "", entry.event || entry.titel || "", entry.info].filter(Boolean).join(" ")
-          : String(entry);
-        drawInFeld(`extra${z}_${col}`, rawStr, {
-          size: 8.5,
-          fallbackLong: "siehe F.S"
-        });
-      }
-    });
-
-    bereinigeAcroFormNachZeichnen(pdfDoc, form, page);
-
-    const outBytes = await pdfDoc.save();
-    const dateiName = `Dienstplan_KW${kwVal || "XX"}_${jahrVal || "2026"}.pdf`;
-    ladeFsPdfHerunter(outBytes, dateiName);
-    zeigeDpStatus(`Fertig: "${dateiName}" wurde aus "${usedPath}" erstellt.`, "ok");
-  } catch (err) {
-    zeigeDpStatus("PDF-Fehler: " + err.message, "err");
-  }
-};
 
     function erstelleRezeptVorlagenPfade(postenName) {
       const clean = String(postenName || "").trim();
