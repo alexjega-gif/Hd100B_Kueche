@@ -108,7 +108,7 @@ const BETRIEBS_DOKUMENTE = [
       }
     ]
   },
-    {
+  {
     kategorie: "muell",
     badge: { de: "Entsorgung · PDF", en: "Waste · PDF" },
     farbe: "teal",
@@ -143,6 +143,27 @@ const BETRIEBS_DOKUMENTE = [
         hinweis: {
           de: "Trennregeln & Hinweise für Verpackungen",
           en: "Sorting rules & notes for packaging"
+        }
+      }
+    ]
+  },
+  {
+    kategorie: "lunch_kuerzel",
+    badge: { de: "Kürzel · PDF", en: "Codes · PDF" },
+    farbe: "gold",
+    kategorieTitel: { de: "Lunch-Kürzel", en: "Lunch Codes" },
+    beschreibung: {
+      de: "Übersicht der Lunch-Kürzel",
+      en: "Overview of lunch codes"
+    },
+    eintraege: [
+      {
+        id: "lunch_kuerzel",
+        datei: "docs/lunch_kuerzel/lunch_kuerzel.pdf",
+        titel: { de: "Lunch-Kürzel", en: "Lunch Codes" },
+        hinweis: {
+          de: "Übersicht der Lunch-Kürzel (PDF)",
+          en: "Overview of lunch codes (PDF)"
         }
       }
     ]
