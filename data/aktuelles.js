@@ -4,9 +4,9 @@ const AKTUELLES_DOKUMENT = {
     en: "Current"
   },
   hinweis: {
-    de: "Wocheninfo / Aushang KW 51",
-    en: "Weekly update / notice"
+    de: "",
+    en: ""
   },
   datei: "docs/aktuelles/aktuelles.pdf",
-  version: "20261214"
+  version: "20261217"
 };
