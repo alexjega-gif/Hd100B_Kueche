@@ -795,16 +795,65 @@
 
     
 
-    window.openAktuellesDoc = () => {
-      const rawDatei = String((AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.datei) || "").trim();
-      if (!rawDatei) return;
-      const basePdfUrl = encodeURI(rawDatei.replace(/^\/+/, ""));
-      const ver = AKTUELLES_DOKUMENT.version
-        ? encodeURIComponent(String(AKTUELLES_DOKUMENT.version))
+    let aktuellesPdfVerfuegbar = null;
+    let aktuellesCheckLaeuft = false;
+
+    function getAktuellesPfad() {
+      const rawDatei = (typeof AKTUELLES_DOKUMENT !== "undefined" && AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.datei)
+        ? String(AKTUELLES_DOKUMENT.datei).trim()
+        : "docs/aktuelles/aktuelles.pdf";
+      return rawDatei ? encodeURI(rawDatei.replace(/^\/+/, "")) : "";
+    }
+
+    function getAktuellesCacheBust() {
+      const ver = (typeof AKTUELLES_DOKUMENT !== "undefined" && AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.version)
+        ? String(AKTUELLES_DOKUMENT.version).trim()
         : "";
-      const pdfUrl = ver
-        ? `${basePdfUrl}${basePdfUrl.includes("?") ? "&" : "?"}v=${ver}`
-        : basePdfUrl;
+      return ver ? `${encodeURIComponent(ver)}_${Date.now()}` : String(Date.now());
+    }
+
+    async function pruefeAktuellesPdfVerfuegbar() {
+      const basePdfUrl = getAktuellesPfad();
+      if (!basePdfUrl) {
+        aktuellesPdfVerfuegbar = false;
+        return false;
+      }
+
+      const bustUrl = `${basePdfUrl}${basePdfUrl.includes("?") ? "&" : "?"}cb=${getAktuellesCacheBust()}`;
+      try {
+        let resp = await fetch(bustUrl, { method: "HEAD", cache: "no-store" });
+        if (resp.status === 405 || resp.status === 501) {
+          resp = await fetch(bustUrl, { method: "GET", cache: "no-store" });
+        }
+        const ok = Boolean(resp && resp.ok);
+        if (aktuellesPdfVerfuegbar !== ok) {
+          aktuellesPdfVerfuegbar = ok;
+          const ui = TEXTS[currentLang] || TEXTS.de;
+          const startContent = document.getElementById("start-content");
+          if (startContent && stack[stack.length - 1] === "start") {
+            startContent.innerHTML = renderStartCards(ui);
+            scheduleFocusUpdate();
+          }
+        }
+        return ok;
+      } catch (_) {
+        if (aktuellesPdfVerfuegbar !== false) {
+          aktuellesPdfVerfuegbar = false;
+          const ui = TEXTS[currentLang] || TEXTS.de;
+          const startContent = document.getElementById("start-content");
+          if (startContent && stack[stack.length - 1] === "start") {
+            startContent.innerHTML = renderStartCards(ui);
+            scheduleFocusUpdate();
+          }
+        }
+        return false;
+      }
+    }
+
+    window.openAktuellesDoc = async () => {
+      const basePdfUrl = getAktuellesPfad();
+      if (!basePdfUrl) return;
+      const pdfUrl = `${basePdfUrl}${basePdfUrl.includes("?") ? "&" : "?"}cb=${getAktuellesCacheBust()}`;
       window.open(pdfUrl, "_blank", "noopener");
     };
 
@@ -1128,17 +1177,40 @@ window.openSpezialFunctionSheet = () => navigateTo("spezial-function-sheet");
         ? MENUE_DOKUMENTE.length
         : 0;
 
-      const rawAktuellesDatei = String((AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.datei) || "").trim();
-      const aktuellesBaseUrl = rawAktuellesDatei ? encodeURI(rawAktuellesDatei.replace(/^\/+/, "")) : "";
-      const aktuellesVer = AKTUELLES_DOKUMENT && AKTUELLES_DOKUMENT.version
-        ? encodeURIComponent(String(AKTUELLES_DOKUMENT.version))
-        : "";
+      const aktuellesBaseUrl = getAktuellesPfad();
+      const aktuellesFileName = aktuellesBaseUrl ? aktuellesBaseUrl.split("/").pop().split("?")[0] : "aktuelles.pdf";
+      const aktuellesTitle = (typeof AKTUELLES_DOKUMENT !== "undefined" && AKTUELLES_DOKUMENT && t(AKTUELLES_DOKUMENT.titel))
+        || "Aktuelles";
+      const aktuellesSub = (typeof AKTUELLES_DOKUMENT !== "undefined" && AKTUELLES_DOKUMENT && t(AKTUELLES_DOKUMENT.hinweis))
+        || "";
+
+      if (aktuellesBaseUrl && !aktuellesCheckLaeuft) {
+        aktuellesCheckLaeuft = true;
+        pruefeAktuellesPdfVerfuegbar().finally(() => {
+          aktuellesCheckLaeuft = false;
+        });
+      }
+
       const aktuellesUrl = aktuellesBaseUrl
-        ? (aktuellesVer ? `${aktuellesBaseUrl}${aktuellesBaseUrl.includes("?") ? "&" : "?"}v=${aktuellesVer}` : aktuellesBaseUrl)
+        ? `${aktuellesBaseUrl}${aktuellesBaseUrl.includes("?") ? "&" : "?"}cb=${getAktuellesCacheBust()}`
         : "";
-      const aktuellesFileName = rawAktuellesDatei ? rawAktuellesDatei.split("/").pop() : "aktuelles.pdf";
-      const aktuellesTitle = t(AKTUELLES_DOKUMENT.titel) || "Aktuelles";
-      const aktuellesSub = t(AKTUELLES_DOKUMENT.hinweis) || "";
+
+      const aktuellesCardHtml = (aktuellesBaseUrl && aktuellesPdfVerfuegbar === true)
+        ? `
+          <div class="clean-card pink" onclick="openAktuellesDoc()" style="padding:20px; margin-top:14px;">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title" style="color:#fcd34d; font-size:1.2rem;">${aktuellesTitle}</h2>
+                ${aktuellesSub ? `<p class="clean-card-sub" style="margin-top:4px;">${aktuellesSub}</p>` : ""}
+              </div>
+              <div class="card-actions no-print" onclick="event.stopPropagation()">
+                <a class="btn btn-primary btn-sm" href="${aktuellesUrl}" target="_blank" rel="noopener">${ui.openPdf}</a>
+                <a class="btn btn-sm" href="${aktuellesUrl}" download="${aktuellesFileName}">${ui.downloadPdf}</a>
+              </div>
+            </div>
+          </div>
+        `
+        : "";
 
       return `
         <div class="grid-2">
@@ -1183,18 +1255,7 @@ window.openSpezialFunctionSheet = () => navigateTo("spezial-function-sheet");
           </div>
         </div>
 
-        <div class="clean-card pink" onclick="openAktuellesDoc()" style="padding:20px; margin-top:14px;">
-          <div class="clean-card-row">
-            <div>
-              <h2 class="clean-card-title" style="color:#fcd34d; font-size:1.2rem;">${aktuellesTitle}</h2>
-              ${aktuellesSub ? `<p class="clean-card-sub" style="margin-top:4px;">${aktuellesSub}</p>` : ""}
-            </div>
-            <div class="card-actions no-print" onclick="event.stopPropagation()">
-              ${aktuellesUrl ? `<a class="btn btn-primary btn-sm" href="${aktuellesUrl}" target="_blank" rel="noopener">${ui.openPdf}</a>` : ""}
-              ${aktuellesBaseUrl ? `<a class="btn btn-sm" href="${aktuellesBaseUrl}" download="${aktuellesFileName}">${ui.downloadPdf}</a>` : ""}
-            </div>
-          </div>
-        </div>
+        ${aktuellesCardHtml}
       `;
     }
 
