@@ -996,6 +996,7 @@
     }
 
    window.navigateTo = navigateTo;
+window.openSpezialFunctionSheet = () => navigateTo("spezial-function-sheet");
     window.openFunctionSheet = () => navigateTo("function-sheet");
     window.openInventur = () => navigateTo("inventur");
     window.openDienstplan = () => navigateTo("dienstplan");
@@ -1375,6 +1376,517 @@
   `;
 }
 
+function renderSpezialFunctionSheetView(ui) {
+      return `
+        ${renderSubBar(currentLang === "de" ? "SPEZIAL FUNCTION SHEET" : "SPECIAL FUNCTION SHEET", ui, true, false)}
+        <div class="panel">
+          <h2 class="panel-title">${currentLang === "de" ? "Blanko-Vorlagen (Blatt 1/2 & 2/2)" : "Blank Templates (Sheet 1/2 & 2/2)"}</h2>
+          <p class="panel-sub">${currentLang === "de" ? "Leere Spezial-Function-Sheet-Vorlagen als PDF herunterladen." : "Download blank special function sheet PDFs."}</p>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="erstelleSpezialFunctionSheetBlanko('kombi')">${currentLang === "de" ? "Kombi-PDF (1/2 + 2/2)" : "Combined PDF (1/2 + 2/2)"}</button>
+            <button type="button" class="btn" onclick="erstelleSpezialFunctionSheetBlanko('p1')">${currentLang === "de" ? "Blatt 1/2 (Hochformat)" : "Sheet 1/2 (Portrait)"}</button>
+            <button type="button" class="btn" onclick="erstelleSpezialFunctionSheetBlanko('p2')">${currentLang === "de" ? "Blatt 2/2 (Querformat)" : "Sheet 2/2 (Landscape)"}</button>
+          </div>
+          <div id="sfsStatusBox" class="status-box"></div>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">${currentLang === "de" ? "Spezial Function Sheet (Hochformat) aus JSON" : "Special Function Sheet (Portrait) from JSON"}</h2>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <label for="sfsJsonFile" class="btn btn-primary">${currentLang === "de" ? "JSON-Datei öffnen" : "Open JSON file"}</label>
+            <input type="file" id="sfsJsonFile" accept=".json,application/json" style="display:none;" onchange="handleSfsFileUpload(event)" />
+          </div>
+          <textarea id="sfsJsonText" rows="8" placeholder='{"datum": "24.12.2026", "blatt": "1/1", "eintraege": [{"uhrzeit": "14:00", "anzahl": "6", "info1": "Ganze Gans, Rotkohl, Grünkohl, Wirsing, +2 Klöße, extra Sauce", "info2": "", "info3": "a la carte"}]}'></textarea>
+          <div class="no-print" style="margin-top:10px;">
+            <button type="button" class="btn" onclick="handleSfsTextCreate()">${currentLang === "de" ? "PDF erstellen" : "Create PDF"}</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">${currentLang === "de" ? "KI-Vorlage für Reservierungszettel" : "AI Template for Reservation Notes"}</h2>
+          <p class="panel-sub">
+1. Fotografiere die handgeschriebenen Reservierungszettel ab.<br>
+2. Tippe auf <strong>„KI-Anweisung &amp; JSON-Vorlage kopieren“</strong>.<br>
+3. Schicke die Fotos zusammen mit dem kopierten Text an eine KI und füge das fertige JSON oben ein.
+          </p>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" class="btn btn-primary" onclick="kopiereSfsKiPrompt()">${currentLang === "de" ? "KI-Anweisung & JSON-Vorlage kopieren" : "Copy AI Prompt & JSON Template"}</button>
+          </div>
+          <div id="sfs-copy-status" class="status-box"></div>
+          <pre id="sfs-ki-prompt-text" style="margin:0; padding:12px; border-radius:12px; background:rgba(6, 11, 25, 0.72); border:1px solid var(--glass-border); color:var(--text-muted); font-size:0.78rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow-y:auto;"></pre>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">${currentLang === "de" ? "Spezial Function Sheet (Querformat 2/2) aus JSON" : "Special Function Sheet (Landscape 2/2) from JSON"}</h2>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <label for="sfs2JsonFile" class="btn btn-primary">${currentLang === "de" ? "JSON-Datei öffnen" : "Open JSON file"}</label>
+            <input type="file" id="sfs2JsonFile" accept=".json,application/json" style="display:none;" onchange="handleSfs2FileUpload(event)" />
+          </div>
+          <textarea id="sfs2JsonText" rows="8" placeholder='{"datum": "24.12.2026", "blatt": "2/2", "bloecke": [{"uhrzeit": "14:00", "alaCarte": {"anzahl": "6", "rotkohl": "2", "gruenkohl": "2", "wirsingkohl": "1", "kloesse": "10", "sauce": "3", "ente": "", "gans": "1", "gaensekeule": ""}, "toGo": {}}]}'></textarea>
+          <div class="no-print" style="margin-top:10px;">
+            <button type="button" class="btn" onclick="handleSfs2TextCreate()">${currentLang === "de" ? "PDF erstellen" : "Create PDF"}</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">${currentLang === "de" ? "KI-Vorlage für Querformat (Blatt 2/2)" : "AI Template for Landscape (Sheet 2/2)"}</h2>
+          <p class="panel-sub">
+1. Kopiere die KI-Anweisung für Blatt 2/2.<br>
+2. Schicke sie zusammen mit dem Hochformat-JSON oder den Notizen/Fotos an eine KI (ohne Auf-/Abrunden, außer du sagst es explizit).<br>
+3. Füge das fertige JSON oben ein und erstelle das Querformat-PDF.
+          </p>
+          <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" class="btn btn-primary" onclick="kopiereSfs2KiPrompt()">${currentLang === "de" ? "KI-Anweisung & JSON-Vorlage (2/2) kopieren" : "Copy AI Prompt & JSON Template (2/2)"}</button>
+          </div>
+          <div id="sfs2-copy-status" class="status-box"></div>
+          <pre id="sfs2-ki-prompt-text" style="margin:0; padding:12px; border-radius:12px; background:rgba(6, 11, 25, 0.72); border:1px solid var(--glass-border); color:var(--text-muted); font-size:0.78rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow-y:auto;"></pre>
+        </div>
+      `;
+    }
+
+    function zeigeSfsStatus(text, typ = "info") {
+      const box = document.getElementById("sfsStatusBox");
+      if (!box) return;
+      box.style.display = "block";
+      box.className = "status-box " + (typ === "ok" ? "ok" : typ === "err" ? "err" : "");
+      box.textContent = text;
+    }
+
+    async function ladeVorlageBytes(pfade) {
+      for (const pfad of pfade) {
+        try {
+          const resp = await fetch(pfad, { cache: "no-store" });
+          if (resp.ok) {
+            const buf = await resp.arrayBuffer();
+            if (buf && buf.byteLength > 100) {
+              return { bytes: buf, pfad };
+            }
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    window.erstelleSpezialFunctionSheetBlanko = async (modus = "kombi") => {
+      try {
+        if (!window.PDFLib) {
+          throw new Error("PDF-Lib nicht geladen.");
+        }
+        const { PDFDocument } = PDFLib;
+
+        const p1Pfade = [
+          "vorlagen/spezial_function_sheet/spezial_function_sheet_1.pdf",
+          "./vorlagen/spezial_function_sheet/spezial_function_sheet_1.pdf"
+        ];
+        const p2Pfade = [
+          "vorlagen/spezial_function_sheet/spezial_function_sheet_2.pdf",
+          "./vorlagen/spezial_function_sheet/spezial_function_sheet_2.pdf"
+        ];
+
+        const needP1 = modus === "kombi" || modus === "p1";
+        const needP2 = modus === "kombi" || modus === "p2";
+
+        const res1 = needP1 ? await ladeVorlageBytes(p1Pfade) : null;
+        const res2 = needP2 ? await ladeVorlageBytes(p2Pfade) : null;
+
+        if (needP1 && !res1) {
+          throw new Error(`Vorlage Blatt 1/2 nicht gefunden (${p1Pfade.join(", ")}).`);
+        }
+        if (needP2 && !res2) {
+          throw new Error(`Vorlage Blatt 2/2 nicht gefunden (${p2Pfade.join(", ")}).`);
+        }
+
+        const outDoc = await PDFDocument.create();
+        outDoc.setTitle("Spezial Function Sheet Blanko");
+
+        if (res1) {
+          const doc1 = await PDFDocument.load(res1.bytes);
+          const pages1 = await outDoc.copyPages(doc1, doc1.getPageIndices());
+          pages1.forEach((p) => outDoc.addPage(p));
+        }
+
+        if (res2) {
+          const doc2 = await PDFDocument.load(res2.bytes);
+          const pages2 = await outDoc.copyPages(doc2, doc2.getPageIndices());
+          pages2.forEach((p) => outDoc.addPage(p));
+        }
+
+        const outBytes = await outDoc.save();
+        const fileName = modus === "p1"
+          ? "Spezial_Function_Sheet_1_von_2_Blanko.pdf"
+          : modus === "p2"
+            ? "Spezial_Function_Sheet_2_von_2_Blanko.pdf"
+            : "Spezial_Function_Sheet_Blanko.pdf";
+
+        ladeFsPdfHerunter(outBytes, fileName);
+        zeigeSfsStatus(`Fertig: "${fileName}" wurde erstellt.`, "ok");
+      } catch (err) {
+        zeigeSfsStatus("PDF-Fehler: " + err.message, "err");
+      }
+    };
+
+    const SFS_KI_PROMPT = `Erstelle aus den beigefügten Fotos/Notizen ausschließlich gültiges JSON (ohne Markdown-Codeblöcke, ohne Erklärtext davor oder danach) für das Spezial Function Sheet (Hochformat, max. 22 Zeilen pro Seite).
+
+Regeln:
+1. "datum": Datum aus Kopfzeile/Notiz im Format TT.MM.JJJJ (falls vorhanden, sonst "").
+2. "blatt": Seitenangabe passend zum Umfang der Reservierungen/Blätter, z. B. "1/1" bei einer Seite, "1/2" wenn noch ein Querformat-Blatt folgt, oder "1/5", "2/5" usw. bei mehreren Seiten.
+3. "eintraege": Array mit Objekten pro Eintrag:
+   - "uhrzeit": Uhrzeit (z. B. "14:00")
+   - "anzahl": Gäste-/Portionsanzahl (z. B. "6")
+   - "info1": Hauptinhalt/Bestellung pragmatisch und systematisch mit frei verständlichen Abkürzungen für alle Mitarbeitenden (z. B. "Ganze Gans, Rotkohl, Grünkohl, Wirsing, +2 Klöße, extra Sauce"). Bei sehr langem Text sinnvoll kürzen oder in "info2" fortsetzen.
+   - "info2": Fortsetzung bei zu langem "info1" oder ergänzende Mengendetails.
+   - "info3": Kurze Sonderinfo wie "a la carte" oder "To Go" (oder weiterer Überlauf, falls "info1" und "info2" nicht ausreichen).
+4. Leere Felder als "" ausgeben.
+
+JSON-Vorlage:
+{
+  "datum": "24.12.2026",
+  "blatt": "1/1",
+  "eintraege": [
+    {
+      "uhrzeit": "14:00",
+      "anzahl": "6",
+      "info1": "Ganze Gans, Rotkohl, Grünkohl, Wirsing, +2 Klöße, extra Sauce",
+      "info2": "",
+      "info3": "a la carte"
+    }
+  ]
+}`;
+
+function fuelleSfsPromptBox() {
+      const box = document.getElementById("sfs-ki-prompt-text");
+      if (box && typeof SFS_KI_PROMPT === "string") {
+        box.textContent = SFS_KI_PROMPT;
+      }
+    }
+
+    window.kopiereSfsKiPrompt = async () => {
+      const statusBox = document.getElementById("sfs-copy-status");
+      const setCopyStatus = (msg, typ = "ok") => {
+        if (!statusBox) return;
+        statusBox.style.display = "block";
+        statusBox.className = "status-box " + (typ === "ok" ? "ok" : "err");
+        statusBox.textContent = msg;
+      };
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(SFS_KI_PROMPT);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = SFS_KI_PROMPT;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        setCopyStatus("KI-Anweisung & JSON-Vorlage wurden in die Zwischenablage kopiert.", "ok");
+      } catch (err) {
+        setCopyStatus("Kopieren nicht möglich: " + err.message, "err");
+      }
+    };
+
+    function setzeAcroTextSicher(form, fieldName, wert) {
+      try {
+        const field = form.getField(fieldName);
+        if (field && typeof field.setText === "function") {
+          field.setText(wert == null ? "" : String(wert));
+        }
+      } catch (_) {}
+    }
+
+    window.erstelleSpezialFunctionSheetAusJson = async (daten = {}) => {
+      try {
+        if (!window.PDFLib) {
+          throw new Error("PDF-Lib nicht geladen.");
+        }
+        const { PDFDocument } = PDFLib;
+
+        const pfade = [
+          "vorlagen/spezial_function_sheet/spezial_function_sheet_1_2.pdf",
+          "./vorlagen/spezial_function_sheet/spezial_function_sheet_1_2.pdf",
+          "vorlagen/spezial_function_sheet/spezial_function_sheet_1.pdf",
+          "./vorlagen/spezial_function_sheet/spezial_function_sheet_1.pdf"
+        ];
+        const vorlage = await ladeVorlageBytes(pfade);
+        if (!vorlage) {
+          throw new Error("Hochformat-Vorlage nicht gefunden.");
+        }
+
+        const pdfDoc = await PDFDocument.load(vorlage.bytes);
+        const form = pdfDoc.getForm();
+
+        const datum = daten.datum ? String(daten.datum).trim() : "";
+        const blatt = daten.blatt ? String(daten.blatt).trim() : "1/1";
+        const eintraege = Array.isArray(daten.eintraege) ? daten.eintraege : [];
+
+        setzeAcroTextSicher(form, "p1_meta_c2", datum);
+        setzeAcroTextSicher(form, "p1_meta_c5", blatt);
+
+        const maxZeilen = 22;
+        for (let i = 0; i < maxZeilen; i++) {
+          const zeileNr = String(i + 1).padStart(2, "0");
+          const eintrag = eintraege[i] || {};
+
+          setzeAcroTextSicher(form, `p1_r${zeileNr}_c1`, eintrag.uhrzeit ?? "");
+          setzeAcroTextSicher(form, `p1_r${zeileNr}_c2`, eintrag.anzahl ?? "");
+          setzeAcroTextSicher(form, `p1_r${zeileNr}_c3`, eintrag.info1 ?? "");
+          setzeAcroTextSicher(form, `p1_r${zeileNr}_c4`, eintrag.info2 ?? "");
+          setzeAcroTextSicher(form, `p1_r${zeileNr}_c5`, eintrag.info3 ?? "");
+        }
+
+        try {
+          form.updateFieldAppearances();
+        } catch (_) {}
+
+        const outBytes = await pdfDoc.save();
+        const safeDatum = datum ? datum.replace(/[^0-9A-Za-z_-]+/g, "_") : "Entwurf";
+        const fileName = `Spezial_Function_Sheet_1_von_2_${safeDatum}.pdf`;
+
+        ladeFsPdfHerunter(outBytes, fileName);
+        zeigeSfsStatus(`Fertig: "${fileName}" wurde erstellt (${Math.min(eintraege.length, maxZeilen)} Zeilen eingetragen).`, "ok");
+      } catch (err) {
+        zeigeSfsStatus("PDF-Fehler: " + err.message, "err");
+      }
+    };
+
+    window.handleSfsTextCreate = () => {
+      const ta = document.getElementById("sfsJsonText");
+      if (!ta) return;
+      const raw = ta.value.trim();
+      if (!raw) {
+        zeigeSfsStatus("Bitte zuerst JSON einfügen oder eine JSON-Datei öffnen.", "err");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        erstelleSpezialFunctionSheetAusJson(parsed);
+      } catch (err) {
+        zeigeSfsStatus("Ungültiges JSON: " + err.message, "err");
+      }
+    };
+
+    window.handleSfsFileUpload = (event) => {
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const ta = document.getElementById("sfsJsonText");
+        if (ta) {
+          ta.value = String(reader.result || "");
+        }
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          erstelleSpezialFunctionSheetAusJson(parsed);
+        } catch (err) {
+          zeigeSfsStatus("JSON-Datei konnte nicht gelesen werden: " + err.message, "err");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+      event.target.value = "";
+    };
+
+    const SFS2_KI_PROMPT = `Erstelle aus den übergebenen Hochformat-Daten (JSON oder Notizen/Fotos) ausschließlich gültiges JSON (ohne Markdown-Codeblöcke, ohne Erklärtext davor oder danach) für das Spezial Function Sheet Blatt 2/2 (Querformat, max. 7 Zeitblöcke pro Seite).
+
+Regeln:
+1. "datum": Datum im Format TT.MM.JJJJ (falls vorhanden, sonst "").
+2. "blatt": Seitenangabe für das Querformat-Blatt, z. B. "2/2" oder "2/5" usw.
+3. Zeitgruppierung:
+   - Fasse Reservierungen mit exakt derselben Uhrzeit zusammen (z. B. alle um "14:00" oder alle um "14:15").
+   - Runde NUR dann im 30-Minuten-Takt auf oder ab, wenn ich dir das ausdrücklich vorgebe – sonst immer die exakte Uhrzeit verwenden.
+   - Sortiere die Zeitblöcke chronologisch (max. 7 Blöcke pro Seite).
+4. "bloecke": Array mit Objekten pro Uhrzeit:
+   - "uhrzeit": Uhrzeit des Blocks (z. B. "14:00")
+   - "alaCarte": Zusammengefasste Mengen für "a la carte" zu dieser Uhrzeit:
+     { "anzahl": "", "rotkohl": "", "gruenkohl": "", "wirsingkohl": "", "kloesse": "", "sauce": "", "ente": "", "gans": "", "gaensekeule": "" }
+   - "toGo": Zusammengefasste Mengen für "To Go" zu dieser Uhrzeit:
+     { "anzahl": "", "rotkohl": "", "gruenkohl": "", "wirsingkohl": "", "kloesse": "", "sauce": "", "ente": "", "gans": "", "gaensekeule": "" }
+5. Fasse alle erkennbaren Portionen/Komponenten pro Kategorie (Rotkohl, Grünkohl, Wirsingkohl, Klösse, Sauce, Ente, Gans, Gänsekeule) pragmatisch und küchengerecht zusammen. Leere Werte als "" ausgeben.
+
+JSON-Vorlage:
+{
+  "datum": "24.12.2026",
+  "blatt": "2/2",
+  "bloecke": [
+    {
+      "uhrzeit": "14:00",
+      "alaCarte": {
+        "anzahl": "6",
+        "rotkohl": "2",
+        "gruenkohl": "2",
+        "wirsingkohl": "1",
+        "kloesse": "10",
+        "sauce": "3",
+        "ente": "",
+        "gans": "1",
+        "gaensekeule": ""
+      },
+      "toGo": {
+        "anzahl": "",
+        "rotkohl": "",
+        "gruenkohl": "",
+        "wirsingkohl": "",
+        "kloesse": "",
+        "sauce": "",
+        "ente": "",
+        "gans": "",
+        "gaensekeule": ""
+      }
+    }
+  ]
+}`;
+
+function fuelleSfs2PromptBox() {
+      const box = document.getElementById("sfs2-ki-prompt-text");
+      if (box && typeof SFS2_KI_PROMPT === "string") {
+        box.textContent = SFS2_KI_PROMPT;
+      }
+    }
+
+    window.kopiereSfs2KiPrompt = async () => {
+      const statusBox = document.getElementById("sfs2-copy-status");
+      const setCopyStatus = (msg, typ = "ok") => {
+        if (!statusBox) return;
+        statusBox.style.display = "block";
+        statusBox.className = "status-box " + (typ === "ok" ? "ok" : "err");
+        statusBox.textContent = msg;
+      };
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(SFS2_KI_PROMPT);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = SFS2_KI_PROMPT;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        setCopyStatus("KI-Anweisung & JSON-Vorlage für Blatt 2/2 wurden kopiert.", "ok");
+      } catch (err) {
+        setCopyStatus("Kopieren nicht möglich: " + err.message, "err");
+      }
+    };
+
+    function fuelleSfs2Zeile(form, prefix, typLabel, zeitVal, datenZeile = {}) {
+      const d = datenZeile && typeof datenZeile === "object" ? datenZeile : {};
+      setzeAcroTextSicher(form, `${prefix}_c01`, zeitVal ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c02`, typLabel);
+      setzeAcroTextSicher(form, `${prefix}_c03`, d.anzahl ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c04`, d.rotkohl ?? d.rot ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c05`, d.gruenkohl ?? d.grünkohl ?? d.gruen ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c06`, d.wirsingkohl ?? d.wirsing ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c07`, d.kloesse ?? d.klösse ?? d.kloesse_anzahl ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c08`, d.sauce ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c09`, d.ente ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c10`, d.gans ?? "");
+      setzeAcroTextSicher(form, `${prefix}_c11`, d.gaensekeule ?? d.gänsekeule ?? d.keule ?? "");
+    }
+
+    window.erstelleSpezialFunctionSheet2AusJson = async (daten = {}) => {
+      try {
+        if (!window.PDFLib) {
+          throw new Error("PDF-Lib nicht geladen.");
+        }
+        const { PDFDocument } = PDFLib;
+
+        const pfade = [
+          "vorlagen/spezial_function_sheet/spezial_function_sheet_2.pdf",
+          "./vorlagen/spezial_function_sheet/spezial_function_sheet_2.pdf"
+        ];
+        const vorlage = await ladeVorlageBytes(pfade);
+        if (!vorlage) {
+          throw new Error("Querformat-Vorlage nicht gefunden.");
+        }
+
+        const pdfDoc = await PDFDocument.load(vorlage.bytes);
+        const form = pdfDoc.getForm();
+
+        const datum = daten.datum ? String(daten.datum).trim() : "";
+        const blatt = daten.blatt ? String(daten.blatt).trim() : "2/2";
+        const bloecke = Array.isArray(daten.bloecke)
+          ? daten.bloecke
+          : (Array.isArray(daten.eintraege) ? daten.eintraege : []);
+
+        setzeAcroTextSicher(form, "p2_meta_c02", datum);
+        setzeAcroTextSicher(form, "p2_meta_c10", blatt);
+
+        const maxBloecke = 7;
+        for (let i = 0; i < maxBloecke; i++) {
+          const blockNr = String(i + 1).padStart(2, "0");
+          const b = bloecke[i] || {};
+          const zeit = b.uhrzeit ?? b.zeit ?? "";
+
+          const hasAlaCarte = b.alaCarte && typeof b.alaCarte === "object";
+          const hasToGo = b.toGo && typeof b.toGo === "object";
+
+          if (!hasAlaCarte && !hasToGo) {
+            const typLower = String(b.typ || b.art || b.info3 || "").toLowerCase();
+            if (typLower.includes("to go") || typLower.includes("togo") || typLower.includes("mitnehmen")) {
+              fuelleSfs2Zeile(form, `p2_b${blockNr}_r1`, "a la carte", "", {});
+              fuelleSfs2Zeile(form, `p2_b${blockNr}_r2`, "To Go", zeit, b);
+            } else {
+              fuelleSfs2Zeile(form, `p2_b${blockNr}_r1`, "a la carte", zeit, b);
+              fuelleSfs2Zeile(form, `p2_b${blockNr}_r2`, "To Go", "", {});
+            }
+          } else {
+            fuelleSfs2Zeile(form, `p2_b${blockNr}_r1`, "a la carte", hasAlaCarte ? zeit : "", b.alaCarte || {});
+            fuelleSfs2Zeile(form, `p2_b${blockNr}_r2`, "To Go", hasToGo ? zeit : "", b.toGo || {});
+          }
+        }
+
+        try {
+          form.updateFieldAppearances();
+        } catch (_) {}
+
+        const outBytes = await pdfDoc.save();
+        const safeDatum = datum ? datum.replace(/[^0-9A-Za-z_-]+/g, "_") : "Entwurf";
+        const fileName = `Spezial_Function_Sheet_2_von_2_${safeDatum}.pdf`;
+
+        ladeFsPdfHerunter(outBytes, fileName);
+        zeigeSfsStatus(`Fertig: "${fileName}" wurde erstellt (${Math.min(bloecke.length, maxBloecke)} Zeitblöcke eingetragen).`, "ok");
+      } catch (err) {
+        zeigeSfsStatus("PDF-Fehler: " + err.message, "err");
+      }
+    };
+
+    window.handleSfs2TextCreate = () => {
+      const ta = document.getElementById("sfs2JsonText");
+      if (!ta) return;
+      const raw = ta.value.trim();
+      if (!raw) {
+        zeigeSfsStatus("Bitte zuerst JSON für Blatt 2/2 einfügen oder eine JSON-Datei öffnen.", "err");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        erstelleSpezialFunctionSheet2AusJson(parsed);
+      } catch (err) {
+        zeigeSfsStatus("Ungültiges JSON (Blatt 2/2): " + err.message, "err");
+      }
+    };
+
+    window.handleSfs2FileUpload = (event) => {
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const ta = document.getElementById("sfs2JsonText");
+        if (ta) {
+          ta.value = String(reader.result || "");
+        }
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          erstelleSpezialFunctionSheet2AusJson(parsed);
+        } catch (err) {
+          zeigeSfsStatus("JSON-Datei (Blatt 2/2) konnte nicht gelesen werden: " + err.message, "err");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+      event.target.value = "";
+    };
+
 function renderInventurView(ui) {
       return `
         ${renderSubBar(currentLang === "de" ? "INVENTUR" : "INVENTORY", ui, true, false)}
@@ -1517,6 +2029,16 @@ function renderInventurView(ui) {
               <div>
                 <h2 class="clean-card-title">${ui.cardFsTitle}</h2>
                 <p class="clean-card-sub" style="margin-top:3px;">${ui.cardFsSub}</p>
+              </div>
+              <span class="clean-card-arrow">›</span>
+            </div>
+          </div>
+
+          <div class="clean-card purple" onclick="openSpezialFunctionSheet()">
+            <div class="clean-card-row">
+              <div>
+                <h2 class="clean-card-title">${currentLang === "de" ? "Spezial Function Sheet" : "Special Function Sheet"}</h2>
+                <p class="clean-card-sub" style="margin-top:3px;">${currentLang === "de" ? "Blatt 1/2 & 2/2 als Blanko-PDF oder aus JSON erstellen" : "Create sheet 1/2 & 2/2 blank PDF or from JSON"}</p>
               </div>
               <span class="clean-card-arrow">›</span>
             </div>
@@ -1727,11 +2249,22 @@ function renderInventurView(ui) {
           if (typeof fuelleFsPromptBox === "function") {
             fuelleFsPromptBox();
           }
+
+        } else if (view === "spezial-function-sheet") {
+          app.innerHTML = renderSpezialFunctionSheetView(ui);
+          if (typeof fuelleSfsPromptBox === "function") {
+            fuelleSfsPromptBox();
+          }
+          if (typeof fuelleSfs2PromptBox === "function") {
+            fuelleSfs2PromptBox();
+          }
+
         } else if (view === "inventur") {
           app.innerHTML = renderInventurView(ui);
           if (typeof fuelleInvPromptBox === "function") {
             fuelleInvPromptBox();
           }
+
        } else if (view === "dienstplan") {
           app.innerHTML = renderDienstplanView(ui);
           if (typeof fuelleDpPromptBox === "function") {
@@ -3525,16 +4058,18 @@ window.erstelleDienstplanPdf = async (daten = {}, isBlanko = false) => {
         }
       }, { passive: true });
     })();
-const FS_KI_PROMPT = `Du bist ein Küchen-Assistent für das Restaurant „Haus der 100 Biere“.
-Auf den angehängten Fotos siehst du Seiten aus unserem Reservierungsbuch für eine Kalenderwoche.
-Deine Aufgabe: Lies alle relevanten Reservierungen, Gruppen, Veranstaltungen, Buffets, Menüs und Besonderheiten aus den Bildern aus und wandle sie in ein gültiges JSON-Objekt für unser Function-Sheet-PDF um.
 
-WICHTIGE REGELN FÜR DIE AUSGABE:
-1. Gib AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
-2. Verwende exakt die folgenden Schlüssel (Keys): "kw", "tage", "datum", "eintraege", "event", "zeit", "anzahl", "info".
-3. Alle 7 Wochentage ("Montag" bis "Sonntag") müssen im Objekt "tage" vorhanden sein. Wenn an einem Tag nichts stattfindet, lasse "eintraege": [] leer.
-4. Erfasse alle relevanten Einträge des Tages in chronologischer Reihenfolge (nach Uhrzeit). Pro Tag gibt es 7 Zeilen (Sonntag: 6 Zeilen); weitere Einträge werden automatisch auf ein zweites Blatt gedruckt. Jede Reservierung ist ein eigener Eintrag.
-5. Halte die Texte kurz und präzise für die Küche:
+
+  const FS_KI_PROMPT = `Du bist ein Küchen-Assistent für das Restaurant „Haus der 100 Biere“.
+  Auf den angehängten Fotos siehst du Seiten aus unserem Reservierungsbuch für eine Kalenderwoche.
+  Deine Aufgabe: Lies alle relevanten Reservierungen, Gruppen, Veranstaltungen, Buffets, Menüs und Besonderheiten aus den Bildern aus und wandle sie in ein gültiges JSON-Objekt für unser Function-Sheet-PDF um.
+
+  WICHTIGE REGELN FÜR DIE AUSGABE:
+  1. Gib AUSSCHLIESSLICH reines, valides JSON aus – ohne erklärenden Text davor oder danach und ohne Markdown-Codeblöcke (\`\`\`json).
+  2. Verwende exakt die folgenden Schlüssel (Keys): "kw", "tage", "datum", "eintraege", "event", "zeit", "anzahl", "info".
+  3. Alle 7 Wochentage ("Montag" bis "Sonntag") müssen im Objekt "tage" vorhanden sein. Wenn an einem Tag nichts stattfindet, lasse "eintraege": [] leer.
+  4. Erfasse alle relevanten Einträge des Tages in chronologischer Reihenfolge (nach Uhrzeit). Pro Tag gibt es 7 Zeilen (Sonntag: 6 Zeilen); weitere Einträge werden automatisch auf ein zweites Blatt gedruckt. Jede Reservierung ist ein eigener Eintrag.
+  5. Halte die Texte kurz und präzise für die Küche:
    - "event": Name der Gruppe / Firma / Anlass
    - "zeit": Uhrzeit (z. B. "18:30")
    - "anzahl": Personenzahl als Zahl oder kurz mit Zusatz (z. B. "25" oder "30+5")
@@ -3607,6 +4142,10 @@ EXAKTES ZIEL-FORMAT:
     const out = _origRender.apply(this, args);
     if (Array.isArray(stack) && stack[stack.length - 1] === "function-sheet") {
       setTimeout(fuelleFsPromptBox, 0);
+    }
+    if (Array.isArray(stack) && stack[stack.length - 1] === "spezial-function-sheet") {
+      setTimeout(fuelleSfsPromptBox, 0);
+      setTimeout(fuelleSfs2PromptBox, 0);
     }
     if (Array.isArray(stack) && stack[stack.length - 1] === "inventur") {
       setTimeout(fuelleInvPromptBox, 0);
